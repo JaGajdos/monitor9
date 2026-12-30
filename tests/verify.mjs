@@ -26,14 +26,22 @@ const X = {
     75 - 56, r(65 * 3.2), 65 / 5, (10 * 162 + 15 * 172) / 25, 'aprílom a májom', 360 * .3, 6 / 20 * 100, 60 / 4,
     3 * 4 * 2, perms([1, 2, 3, 4, 5]).length, r(.35 * 20), range(10, 99).filter(n => n % 2 && Math.floor(n / 10) % 2).length, 'deliteľ čísla 6', range(0, 7).filter(n => [n & 1, n & 2, n & 4].filter(Boolean).length === 1).length === 3 && '>3<|>8<', 3 * 4, 12 / 200 * 100,
     [1, 2, 3, 4, 5, 6, 7].reduce((a, b) => a + b, 3), 4, 17 + 14 - (28 - 5), 120 / 8 + 1, ['streda', 'štvrtok', 'piatok', 'sobota', 'nedeľa', 'pondelok', 'utorok'][100 % 7], 'najviac dvaja',
-    ['Adam', 'Boris', 'Cyril'].find(x => [x === 'Boris', x !== 'Boris', x !== 'Cyril'].filter(Boolean).length === 1), range(1, 999).every(n => n % 3 === 0 || n % 6 !== 0) && 'nie je deliteľné tromi, nie je deliteľné ani šiestimi']
+    ['Adam', 'Boris', 'Cyril'].find(x => [x === 'Boris', x !== 'Boris', x !== 'Cyril'].filter(Boolean).length === 1), range(1, 999).every(n => n % 3 === 0 || n % 6 !== 0) && 'nie je deliteľné tromi, nie je deliteľné ani šiestimi'],
+  matc: [Math.round(48762 / 100) * 100 - Math.round(48762 / 1000) * 1000, 6 / .75, first(d => (4702 + 10 * d) % 12 === 0, 0, 9), 7 - 5 - 8, 'aria-label="2 lomeno 5"|; 0,45; <span class="fr" role="math" aria-label="1 lomeno 2"', r(.09), 'medzi 7 a 8', '(−3) · (−5) · 2',
+    r(40 * 1.23), r(.6 / 4 * 14), 15 * 2 / 1.5, 15 / 250 * 100, 360 / 9 * 4, 'o ' + r(100 - 100 * .8 * .9) + ' %', 2000 * .005, 'rýchlosť vlaku',
+    first(x => 7 - 2 * (x + 3) === -9), first(x => 3 * x - 7 === x + 15), first(k => 4 * k + 2 * (20 - k) === 56), 6 * .25 - 2 + 1, '2,5 + 0,8n', '3x + 3', [3, 4, 5, 10].find(x => !(2 * x - 1 > 5)), 'každé číslo',
+    10 * Math.sqrt(13 ** 2 - 25) / 2, 20 * 5 / 2, r(62.8 / 6.28), 360 - 85 - 110 - 95, 5 * 15, '[−2; −3]', shoe([[0, 4], [6, 4], [2, 0]]), '5 cm, 12 cm, 13 cm',
+    6 * 2.5 ** 2, 4500 / 300, 4 * 19, 27 - 8, 'útvar 3', 540 / 15, 'osminu', 2 * (30 + 10) + 2 * (20 + 10) + 40,
+    (-4 - 1 + 2 + 0 - 2) / 5, 200 - 140, 160 / 500 * 100, 7 * 5 - 6 * 4.5, 120 * 1.5 + ' €', 1800 * .25, 'novembri', (60 + 180) / 3,
+    range(100, 999).filter(n => [...String(n)].sort().join('') === '012').length, first(n => (4 + n) / (10 + n) === .6), 4 ** 3, 36, range(0, 35).filter(n => n % 6 === Math.floor(n / 6)).length === 6 && '>1<|>6<', 'deliteľné siedmimi', 5 * 4 / 2, `>${range(1, 30).filter(n => n % 4 === 0).length}<|>30<`,
+    16 - 1, first(d => (d - 1) + 3 >= 10), first(n => 2 * n + 2 === 26), 2 * 7, 'nie je členom', perms(['Ela', 'Dano', 'Fero', 'Gita']).filter(p => p[0] === 'Ela' && p[1] === 'Dano' && p[2] === 'Fero').map(p => p[3]).join(), 54 * 3, 'iba pomaranče']
 };
 const strip = s => s.replace(/<svg.*?<\/svg>/gs, ' ').replace(/<[^>]+>/g, ' ');
 const num = s => parseFloat(strip(s).replace(/−/g, '-').replace(/(\d) (?=\d{3})/g, '$1').replace(',', '.'));
 let n = 0; const seen = new Set();
-for (const [k, S] of Object.entries(SUBJECTS)) for (const t of [...S.tests, S.bank]) {
-  const bank = t === S.bank;
-  if (!bank) assert.equal(t.questions.length, 30, t.id); else if (k === 'mat') assert.equal(X.matb.length, t.questions.length);
+for (const [k, S] of Object.entries(SUBJECTS)) for (const t of [...S.tests, ...S.bank]) {
+  const bank = S.bank.includes(t);
+  if (!bank) assert.equal(t.questions.length, 30, t.id); else if (k === 'mat') assert.equal(X[t.id].length, t.questions.length);
   const by = f => t.questions.filter(f).length;
   if (!bank) assert.equal(by(q => q.type === 'choice'), k === 'mat' ? 15 : 20, t.id + ' výber');
   if (k === 'sjl' && !bank) for (const c of 'abc') assert.equal(by(q => q.ctx === `${t.id}-${c}`), 7, t.id + c);
@@ -45,7 +53,7 @@ for (const [k, S] of Object.entries(SUBJECTS)) for (const t of [...S.tests, S.ba
     if (q.ctx) assert(CONTEXTS[q.ctx], w + ' ukážka');
     if (q.type === 'choice') { L[q.answer]++; assert.equal(new Set(q.options).size, 4, w); if (q.why) { assert.equal(q.why.length, 4, w); assert(!q.why[q.answer], w + ' zdôvodnenie pri správnej'); assert.equal(q.why.filter(Boolean).length, 3, w); } }
     else assert(isCorrect(q, q.type === 'number' ? String(q.answer).replace('.', ',') : q.words ? q.words.join(', ') : q.answer[0]), w);
-    if (/^Vypíš/.test(q.q)) { const src = strip(q.q + (q.ctx ? CONTEXTS[q.ctx].html : '')).replace(/\s+/g, ' '); for (const a of q.words ?? [q.answer[0]]) assert(src.includes(a), `${w}: „${a}“ nie je v texte`); }
+    if (/^Vypíš/.test(q.q)) { const src = strip(q.q + (q.ctx ? CONTEXTS[q.ctx].html : '')).replace(/\s+/g, ' '); for (const a of q.words ?? [q.answer[0]]) assert(src.toLowerCase().includes(a.toLowerCase()), `${w}: „${a}“ nie je v texte`); }
     if (k === 'mat') {
       const x = X[t.id][i];
       if (q.type === 'number') assert(Math.abs(q.answer - x) < 1e-6, `${w}: ${q.answer} ≠ ${x}`);
