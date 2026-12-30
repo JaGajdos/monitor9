@@ -53,8 +53,8 @@ const X = {
 const strip = s => s.replace(/<svg.*?<\/svg>/gs, ' ').replace(/<[^>]+>/g, ' ');
 const num = s => parseFloat(strip(s).replace(/−/g, '-').replace(/(\d) (?=\d{3})/g, '$1').replace(',', '.'));
 let n = 0; const seen = new Set();
-for (const [k, S] of Object.entries(SUBJECTS)) for (const t of [...S.tests, ...S.bank]) {
-  const bank = S.bank.includes(t);
+for (const [k, S] of Object.entries(SUBJECTS)) for (const t of S.bank) {
+  const bank = !/\d$/.test(t.id); // mat1 – sjl3 sú zostavené ako celé testy po 30 úloh
   if (!bank) assert.equal(t.questions.length, 30, t.id); else if (k === 'mat') assert.equal(X[t.id].length, t.questions.length);
   const by = f => t.questions.filter(f).length;
   if (!bank) assert.equal(by(q => q.type === 'choice'), k === 'mat' ? 15 : 20, t.id + ' výber');
@@ -97,8 +97,8 @@ const none = Object.keys(QUESTIONS).filter(i => !cov.has(i)); assert(!none.lengt
 console.log('návodov', LESSONS.length, '| slov priemerne', Math.round(LESSONS.reduce((s, l) => s + len([l.sum, ...l.steps, l.ex, l.sol, l.trap].join(' ')), 0) / LESSONS.length));
 // Vzorové testy: rovnaká stavba ako skutočný test, žiadna úloha sa neopakuje
 for (const [k, S] of Object.entries(SUBJECTS)) {
-  const all = MODEL[k].flatMap(t => t.ids), own = new Set(S.tests.flatMap(t => t.questions.map(q => q.id)));
-  assert.equal(MODEL[k].length, 5); assert.equal(new Set(all).size, 150, k + ' opakovaná úloha vo vzorových testoch'); assert(all.every(i => QUESTIONS[i]?.subj === k && !own.has(i)));
+  const all = MODEL[k].flatMap(t => t.ids);
+  assert.equal(MODEL[k].length, 5); assert.equal(new Set(all).size, 150, k + ' opakovaná úloha vo vzorových testoch'); assert(all.every(i => QUESTIONS[i]?.subj === k));
   for (const t of MODEL[k]) {
     const Q = t.ids.map(i => QUESTIONS[i]), by = f => Q.filter(f).length; assert.equal(Q.length, 30, t.id); assert.equal(by(q => q.type === 'choice'), k === 'mat' ? 15 : 20, t.id);
     if (k === 'mat') { assert(Q.slice(0, 15).every(q => q.type === 'number')); assert(by(q => q.fig) >= 14, t.id + ' obrázky'); for (const x of Object.keys(S.topics)) assert([3, 4].includes(by(q => q.topic === x)), t.id + x); }

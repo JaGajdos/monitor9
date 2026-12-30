@@ -2,7 +2,7 @@
 
 Cvičné testy na Testovanie 9 (monitor) z matematiky a slovenského jazyka a literatúry. Web funguje bez prihlásenia, na mobile aj na počítači.
 
-- 10 vzorových a 6 ďalších testov po 30 úloh v štruktúre podľa špecifikácie T9 2027
+- 10 vzorových testov po 30 úloh v štruktúre podľa špecifikácie T9 2027
 - náhodný test: 30 úloh zo všetkých 622, v matematike vždy aspoň 12 s obrázkom, prednosť majú tie, ktoré žiak ešte nerobil
 - pred každým testom sa volí vyhodnotenie (na konci alebo po každej otázke) a meranie času
 - učivo: 54 krátkych návodov, ako riešiť jednotlivé typy úloh, s precvičením
@@ -24,9 +24,9 @@ Potom otvor http://localhost:8000. Otvorenie súboru `index.html` dvojklikom nef
 
 ## Úprava a pridanie úloh
 
-Úlohy sú v priečinku `data/`, jeden súbor na test. Nový test treba zaradiť do `data/index.js`.
+Úlohy sú v priečinku `data/`. Nový súbor s úlohami treba zaradiť do `bank` v `data/index.js`.
 
-Súbory `data/matb.js` až `mate.js` a `sjlb.js` až `sjld.js` sú banka: jej úlohy sa objavujú vo vzorových a náhodných testoch a pri precvičovaní tém. Vzorové testy sú zoznamy úloh z banky v `data/model.js`. Stačí pridať úlohu na koniec zoznamu, náhodný test ju začne používať sám. Náhodný test skladá `js/compose.js`: matematika má z každej z 8 tém 3 alebo 4 úlohy, slovenčina 3 ukážky po 7 úloh, báseň s 2 úlohami a 7 samostatných úloh.
+Všetky súbory `data/mat*.js` a `sjl*.js` tvoria banku: jej úlohy sa objavujú vo vzorových a náhodných testoch a pri precvičovaní tém. Vzorové testy sú zoznamy úloh z banky v `data/model.js`. Stačí pridať úlohu na koniec zoznamu, náhodný test ju začne používať sám. Náhodný test skladá `js/compose.js`: matematika má z každej z 8 tém 3 alebo 4 úlohy, slovenčina 3 ukážky po 7 úloh, báseň s 2 úlohami a 7 samostatných úloh.
 
 | Pole | Význam |
 |---|---|
