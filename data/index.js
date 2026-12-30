@@ -1,0 +1,16 @@
+import { mat1 } from './mat1.js'; import { mat2 } from './mat2.js'; import { mat3 } from './mat3.js';
+import { sjl1 } from './sjl1.js'; import { sjl2 } from './sjl2.js'; import { sjl3 } from './sjl3.js';
+// Nový test: pridaj súbor do data/ a zaraď ho sem.
+export const SUBJECTS = {
+  mat: { name: 'Matematika', minutes: 90, info: '15 úloh s číselnou odpoveďou, 15 úloh s výberom A – D',
+    topics: { cisla: 'Čísla a zlomky', percenta: 'Percentá, pomer, úmernosť', vyrazy: 'Výrazy a rovnice', geometria: 'Rovinné útvary', telesa: 'Telesá', data: 'Tabuľky, grafy, priemer', kombi: 'Kombinatorika a pravdepodobnosť', logika: 'Logika' },
+    tests: [mat1, mat2, mat3] },
+  sjl: { name: 'Slovenský jazyk a literatúra', minutes: 70, info: '20 úloh s výberom A – D, 10 úloh s krátkou odpoveďou',
+    topics: { citanie: 'Čítanie s porozumením', pravopis: 'Pravopis a hlásky', slova: 'Význam a tvorba slov', tvary: 'Slovné druhy a tvary', skladba: 'Veta a čiarky', literatura: 'Literatúra a sloh' },
+    tests: [sjl1, sjl2, sjl3] }
+};
+export const QUESTIONS = {}; export const CONTEXTS = {};
+for (const [s, S] of Object.entries(SUBJECTS)) for (const t of S.tests) {
+  for (const [k, c] of Object.entries(t.contexts)) CONTEXTS[t.id + '-' + k] = c;
+  t.questions.forEach((q, i) => { q.id = `${t.id}-${i + 1}`; q.subj = s; if (q.ctx) q.ctx = t.id + '-' + q.ctx; QUESTIONS[q.id] = q; });
+}

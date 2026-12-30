@@ -1,0 +1,185 @@
+import { SUBJECTS, QUESTIONS, CONTEXTS } from '../data/index.js';
+import { isCorrect, isNear, isEmpty, answerText } from './check.js';
+import { FORMULAS } from '../data/formulas.js';
+
+const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('monitor9.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('monitor9.' + k, JSON.stringify(v)); } catch { /* súkromný režim */ } }
+};
+let S = store.get('session', null);
+if (S && !(Array.isArray(S.ids) && S.ids.length && S.ids.every(i => QUESTIONS[i]))) S = null;
+let prefs = store.get('prefs', { mode: 'end', timer: true });
+let tick = 0, last = 0;
+const save = () => store.set('session', S);
+const pct = (a, b) => Math.round(a / b * 100);
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const plural = (n, a, b, c) => n === 1 ? a : n >= 2 && n <= 4 ? b : c;
+const answered = () => S.ids.filter(i => !isEmpty(S.ans[i])).length;
+const daysLeft = () => { const n = new Date(); return Math.round((Date.UTC(2027, 2, 17) - Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5); };
+
+/* ---------- úvod ---------- */
+function home() {
+  stopTimer(); app.className = '';
+  const best = store.get('best', {}), d = daysLeft();
+  app.innerHTML = `
+  <h1>Monitor 9</h1>
+  <p>Cvičné testy v štýle Testovania 9. Vyber si test, vypracuj ho a pri každej úlohe si pozri vysvetlenie.</p>
+  ${d > 0 ? `<p class="muted">Do Testovania 9 (17. marca 2027) ${plural(d, 'zostáva', 'zostávajú', 'zostáva')} <b>${d}</b> ${plural(d, 'deň', 'dni', 'dní')}.</p>` : ''}
+  ${S && !S.done ? `<div class="card row"><div class="grow"><b>Rozpracované: ${S.title}</b><br><span class="muted">Zodpovedané ${answered()} z ${S.ids.length}</span></div><button class="primary" data-a="resume">Pokračovať</button></div>` : ''}
+  <h2>Nastavenie</h2>
+  <div class="card stack">
+    <fieldset><legend>Kedy vyhodnotiť odpovede</legend>
+      <label class="opt"><input type="radio" name="mode" value="end" ${prefs.mode === 'end' ? 'checked' : ''}><span>Až na konci testu <span class="muted">– ako na skutočnom monitore</span></span></label>
+      <label class="opt"><input type="radio" name="mode" value="each" ${prefs.mode === 'each' ? 'checked' : ''}><span>Po každej otázke <span class="muted">– hneď uvidíš aj vysvetlenie</span></span></label>
+    </fieldset>
+    <label class="opt"><input type="checkbox" id="timer" ${prefs.timer ? 'checked' : ''}><span>Merať čas <span class="muted">– po uplynutí limitu sa celý test sám ukončí</span></span></label>
+  </div>
+  ${Object.entries(SUBJECTS).map(([k, s]) => `
+  <h2>${s.name}</h2>
+  <p class="muted">30 úloh, ${s.minutes} minút. ${s.info}.</p>
+  <div class="tests">${s.tests.map((t, i) => `<button data-a="test" data-s="${k}" data-i="${i}"><b>Test ${i + 1}</b><small>${best[t.id] !== undefined ? `Najlepší výsledok ${best[t.id]} z 30` : 'Zatiaľ nevypracovaný'}</small></button>`).join('')}</div>
+  <p><b>Precvičiť jednu tému</b> <span class="muted">(najviac 10 náhodných úloh, bez časového limitu)</span></p>
+  <div class="chips">${Object.entries(s.topics).map(([t, n]) => `<button data-a="topic" data-s="${k}" data-t="${t}">${n}</button>`).join('')}</div>`).join('')}
+  <footer class="muted">
+    <p>Úlohy sú pôvodné a cvičné. Stránka nie je oficiálnym webom NIVaM ani Testovania 9. Oficiálne testy z minulých rokov nájdeš na <a href="https://www2.nucem.sk/sk/merania/narodne-merania/testovanie-9">stránke NIVaM</a>.</p>
+    <p>Stránka nevyžaduje prihlásenie. Tvoje odpovede ostávajú iba v tomto prehliadači.</p>
+  </footer>`;
+}
+
+function start(o) {
+  if (S && !S.done && answered() && !confirm(`Máš rozpracované: ${S.title}. Začať nové a rozpracované zahodiť?`)) return;
+  S = { ans: {}, flag: {}, chk: {}, i: 0, elapsed: 0, limit: 0, mode: prefs.mode, timed: false, done: false, ...o };
+  save(); go('test');
+}
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/* ---------- test ---------- */
+const ctxHtml = q => q.ctx ? CONTEXTS[q.ctx] : null;
+function input(q, locked) {
+  const a = S.ans[q.id];
+  if (q.type === 'choice') return `<div class="choices" role="group" aria-label="Možnosti">${q.options.map((o, i) => {
+    const sel = a === i;
+    const c = locked ? (i === q.answer ? 'good' : sel ? 'wrong' : '') : sel ? 'sel' : '';
+    const sr = locked ? (i === q.answer ? ' (správna odpoveď)' : sel ? ' (tvoja odpoveď)' : '') : '';
+    return `<button class="ch ${c}" data-a="pick" data-i="${i}" ${locked ? 'disabled' : `aria-pressed="${sel}"`}><span class="l">${'ABCD'[i]}</span><span>${o}${sr ? `<span class="muted">${sr}</span>` : ''}</span></button>`;
+  }).join('')}</div>`;
+  const num = q.type === 'number';
+  return `<div class="ans ${num ? 'num' : ''}"><input id="in" aria-label="Tvoja odpoveď" placeholder="Odpoveď" value="${esc(a ?? '')}" ${num ? 'inputmode="decimal"' : ''} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ${locked ? 'disabled' : ''}>${q.unit ? `<span>${q.unit}</span>` : ''}${num && !locked ? '<button data-a="sign" aria-label="Zmeniť znamienko">+/−</button>' : ''}</div>`;
+}
+function solution(q) {
+  const a = S.ans[q.id], ok = isCorrect(q, a);
+  return `<div class="sol ${ok ? 'ok' : 'no'}" role="status"><div class="verdict">${ok ? '✓ Správne' : isEmpty(a) ? '✗ Bez odpovede' : '✗ Nesprávne'}</div>
+  ${isNear(q, a) ? '<p>Slovo máš správne, ale je v ňom chyba v pravopise. Na monitore by sa odpoveď neuznala.</p>' : ''}
+  ${ok ? '' : `<p>Správna odpoveď: <b>${answerText(q)}</b></p>`}
+  <p>${q.explain}</p>
+  ${q.why ? `<ul class="why">${q.why.map((w, i) => w ? `<li><b>${'ABCD'[i]}</b> – ${w}</li>` : '').join('')}</ul>` : ''}</div>`;
+}
+function test() {
+  if (!S || S.done) return go(S ? 'vysledok' : '');
+  const q = QUESTIONS[S.ids[S.i]], c = ctxHtml(q), n = S.ids.length, locked = !!S.chk[q.id], end = S.i === n - 1;
+  app.className = c ? 'wide' : '';
+  app.innerHTML = `
+  <div class="bar"><button data-a="home" aria-label="Domov">✕</button><span class="t">${S.title}</span>${S.timed ? '<span class="timer" id="tm"></span>' : ''}<button data-a="list">${S.i + 1} / ${n} ▾</button></div>
+  <div class="prog"><i style="width:${pct(answered(), n)}%"></i></div>
+  <div class="split ${c ? 'has' : ''}">
+    ${c ? `<details class="card ctx" open><summary>${c.title}</summary><div class="body" tabindex="0">${c.html}</div></details>` : ''}
+    <section class="card">
+      <div class="qn"><span>Úloha ${String(S.i + 1).padStart(2, '0')}</span><span class="row">${q.subj === 'mat' ? '<button data-a="formulas">Vzorce</button>' : ''}<button data-a="flag" aria-pressed="${!!S.flag[q.id]}">⚑ Vrátiť sa</button></span></div>
+      <div class="q">${q.q}</div>
+      ${input(q, locked)}
+      <div id="sol">${locked ? solution(q) : ''}</div>
+      ${S.mode === 'each' && !locked ? `<p><button class="primary" id="chk" data-a="check" ${isEmpty(S.ans[q.id]) ? 'disabled' : ''}>Skontrolovať</button></p>` : ''}
+      <div class="nav"><button data-a="prev" ${S.i ? '' : 'disabled'}>Späť</button><button class="${S.mode === 'end' || locked ? 'primary' : ''}" data-a="${end ? 'finish' : 'next'}">${end ? 'Ukončiť test' : 'Ďalej'}</button></div>
+    </section>
+  </div>`;
+  startTimer();
+}
+function move(i) {
+  const same = QUESTIONS[S.ids[S.i]].ctx && QUESTIONS[S.ids[S.i]].ctx === QUESTIONS[S.ids[i]].ctx;
+  const top = same ? $('.ctx .body')?.scrollTop : 0, open = same ? $('.ctx')?.open : true;
+  S.i = i; save(); test();
+  if (same) { $('.ctx').open = open; $('.ctx .body').scrollTop = top; } else scrollTo(0, 0);
+}
+function startTimer() {
+  if (!S.timed) return; showTime();
+  if (tick) return; last = Date.now();
+  tick = setInterval(() => {
+    const now = Date.now(); S.elapsed += (now - last) / 1000; last = now; save(); showTime();
+    if (S.elapsed >= S.limit) { dlg.close(); finish(); alert('Čas vypršal, test sa ukončil.'); }
+  }, 1000);
+}
+function stopTimer() { clearInterval(tick); tick = 0; }
+function showTime() { const e = $('#tm'); if (!e) return; const r = Math.max(0, S.limit - S.elapsed); e.textContent = mmss(r); e.classList.toggle('low', r < 300); }
+function openDlg(h) { dlg.innerHTML = h; dlg.showModal(); dlg.scrollTop = 0; }
+const listHtml = () => `<h3>Prehľad úloh</h3><div class="grid">${S.ids.map((id, i) => `<button data-a="jump" data-i="${i}" class="${isEmpty(S.ans[id]) ? '' : 'done'} ${i === S.i ? 'cur' : ''} ${S.flag[id] ? 'fl' : ''}" aria-label="Úloha ${i + 1}${isEmpty(S.ans[id]) ? ', bez odpovede' : ', zodpovedaná'}${S.flag[id] ? ', označená na návrat' : ''}">${i + 1}</button>`).join('')}</div><p class="muted">Vyfarbené sú zodpovedané úlohy, ⚑ označuje úlohy, ku ktorým sa chceš vrátiť.</p><div class="nav"><button data-a="close">Zavrieť</button><button class="primary" data-a="finish">Ukončiť test</button></div>`;
+
+function finish() {
+  stopTimer(); S.done = true;
+  const ok = S.ids.filter(i => isCorrect(QUESTIONS[i], S.ans[i])).length;
+  if (S.test) { const b = store.get('best', {}); b[S.test] = Math.max(b[S.test] ?? 0, ok); store.set('best', b); }
+  save(); go('vysledok');
+}
+
+/* ---------- výsledok ---------- */
+function result() {
+  if (!S) return go(''); if (!S.done) return go('test');
+  stopTimer(); app.className = '';
+  const n = S.ids.length, good = S.ids.filter(i => isCorrect(QUESTIONS[i], S.ans[i])), T = {};
+  for (const id of S.ids) { const q = QUESTIONS[id], t = T[q.topic] ??= { n: 0, ok: 0, name: SUBJECTS[q.subj].topics[q.topic] }; t.n++; if (good.includes(id)) t.ok++; }
+  app.innerHTML = `
+  <h1>${S.title}</h1>
+  <div class="card"><div class="score">${good.length} z ${n}</div><p>Úspešnosť ${pct(good.length, n)} %${S.timed ? ` · čas ${mmss(S.elapsed)}` : ''}</p>
+  ${S.test ? '<p class="muted">NIVaM zostavuje testy tak, aby priemerná úspešnosť bola 50 – 60 %.</p>' : ''}
+  <div class="row">${good.length < n ? '<button class="primary" data-a="retry">Zopakovať chybné</button>' : ''}<button data-a="home">Späť na výber</button></div></div>
+  ${Object.keys(T).length > 1 ? `<h2>Úspešnosť podľa tém</h2><div class="card">${Object.values(T).sort((a, b) => a.ok / a.n - b.ok / b.n).map(t => `<div class="meter"><span>${t.name}</span><span>${t.ok} z ${t.n}</span><div><i style="width:${pct(t.ok, t.n)}%"></i></div></div>`).join('')}</div>` : ''}
+  <h2>Riešenia</h2>
+  <label class="opt"><input type="checkbox" id="only"><span>Zobraziť iba chybné</span></label>
+  ${S.ids.map((id, i) => {
+    const q = QUESTIONS[id], ok = good.includes(id), c = ctxHtml(q), plain = q.q.replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]+>/g, ' ');
+    return `<details class="res" data-ok="${ok}"><summary><span class="n ${ok ? 'vok' : 'vno'}">${ok ? '✓' : '✗'} ${i + 1}.</span><span class="s">${plain}</span></summary>
+    ${c ? `<details class="in"><summary>${c.title}</summary>${c.html}</details>` : ''}
+    <div class="q">${q.q}</div>${input(q, true).replace('id="in"', '')}${solution(q)}</details>`;
+  }).join('')}`;
+}
+
+/* ---------- udalosti ---------- */
+const go = h => { if (location.hash.slice(2) === h) render(); else location.hash = h ? '#/' + h : '#/'; };
+function render() {
+  if (dlg.open) dlg.close();
+  const r = location.hash.slice(2);
+  r === 'test' ? test() : r === 'vysledok' ? result() : home(); scrollTo(0, 0);
+}
+addEventListener('hashchange', render);
+const act = {
+  home: () => go(''), resume: () => go('test'), close: () => dlg.close(),
+  test: d => { const s = SUBJECTS[d.s], t = s.tests[d.i]; start({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – test ${+d.i + 1}`, test: t.id, ids: t.questions.map(q => q.id), timed: prefs.timer, limit: s.minutes * 60 }); },
+  topic: d => { const s = SUBJECTS[d.s]; start({ title: s.topics[d.t], ids: shuffle(Object.values(QUESTIONS).filter(q => q.subj === d.s && q.topic === d.t).map(q => q.id)).slice(0, 10) }); },
+  retry: () => { const ids = S.ids.filter(i => !isCorrect(QUESTIONS[i], S.ans[i])); start({ title: 'Opakovanie chýb', ids }); },
+  pick: d => {
+    const q = QUESTIONS[S.ids[S.i]]; S.ans[q.id] = +d.i; save();
+    document.querySelectorAll('.ch').forEach((b, i) => { b.classList.toggle('sel', i === +d.i); b.setAttribute('aria-pressed', i === +d.i); });
+    changed();
+  },
+  sign: () => { const e = $('#in'), v = e.value.trim(); e.value = /^[-−]/.test(v) ? v.slice(1) : '-' + v; e.dispatchEvent(new Event('input', { bubbles: true })); e.focus(); },
+  check: () => { const id = S.ids[S.i]; if (isEmpty(S.ans[id])) return; S.chk[id] = true; save(); const y = scrollY, c = $('.ctx .body')?.scrollTop, o = $('.ctx')?.open; test(); if (c !== undefined) { $('.ctx').open = o; $('.ctx .body').scrollTop = c; } scrollTo(0, y); $('#sol').scrollIntoView({ block: 'nearest' }); },
+  prev: () => move(S.i - 1), next: () => move(S.i + 1), jump: d => { dlg.close(); move(+d.i); },
+  flag: (d, b) => { const id = S.ids[S.i]; S.flag[id] = !S.flag[id]; save(); b.setAttribute('aria-pressed', S.flag[id]); },
+  list: () => openDlg(listHtml()),
+  formulas: () => openDlg(FORMULAS + '<div class="nav"><button class="primary" data-a="close">Zavrieť</button></div>'),
+  finish: () => { const m = S.ids.length - answered(); dlg.close(); openDlg(`<h3>Ukončiť test?</h3><p>${m ? `Bez odpovede ${plural(m, 'zostáva', 'zostávajú', 'zostáva')} ${m} ${plural(m, 'úloha', 'úlohy', 'úloh')}.` : 'Všetky úlohy máš zodpovedané.'} Po ukončení uvidíš výsledok a riešenia.</p><div class="nav"><button data-a="close">Pokračovať v teste</button><button class="primary" data-a="done">Ukončiť</button></div>`); },
+  done: () => { dlg.close(); finish(); }
+};
+function changed() { const c = $('#chk'); if (c) c.disabled = isEmpty(S.ans[S.ids[S.i]]); const p = $('.prog i'); if (p) p.style.width = pct(answered(), S.ids.length) + '%'; }
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) act[b.dataset.a](b.dataset, b); });
+document.addEventListener('input', e => { if (e.target.id === 'in') { S.ans[S.ids[S.i]] = e.target.value; save(); changed(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'in') { e.preventDefault(); $('#chk') ? act.check() : $('[data-a=next]')?.click(); } });
+document.addEventListener('change', e => {
+  if (e.target.name === 'mode') prefs.mode = e.target.value;
+  else if (e.target.id === 'timer') prefs.timer = e.target.checked;
+  else if (e.target.id === 'only') return document.querySelectorAll('.res').forEach(r => { r.hidden = e.target.checked && r.dataset.ok === 'true'; });
+  else return;
+  store.set('prefs', prefs);
+});
+render();

@@ -1,0 +1,41 @@
+# Monitor 9
+
+Cvičné testy na Testovanie 9 (monitor) z matematiky a slovenského jazyka a literatúry. Web funguje bez prihlásenia, na mobile aj na počítači.
+
+- 6 testov po 30 úloh v štruktúre podľa špecifikácie T9 2027
+- vyhodnotenie na konci testu alebo po každej otázke, s vysvetlením
+- voliteľný časovač (90 a 70 minút), precvičovanie podľa tém, opakovanie chýb
+- odpovede a výsledky ostávajú iba v prehliadači žiaka
+
+Úlohy sú pôvodné. Projekt nie je oficiálnym webom NIVaM. Oficiálne testy sú na [stránke NIVaM](https://www2.nucem.sk/sk/merania/narodne-merania/testovanie-9).
+
+## Spustenie u seba
+
+Netreba nič inštalovať ani zostavovať, stačí ľubovoľný statický server:
+
+```
+python -m http.server 8000
+```
+
+Potom otvor http://localhost:8000. Otvorenie súboru `index.html` dvojklikom nefunguje, prehliadač v tom režime nenačíta moduly.
+
+## Úprava a pridanie úloh
+
+Úlohy sú v priečinku `data/`, jeden súbor na test. Nový test treba zaradiť do `data/index.js`.
+
+| Pole | Význam |
+|---|---|
+| `type` | `choice` (A – D), `number` (číslo) alebo `text` (krátka odpoveď) |
+| `topic` | téma zo zoznamu v `data/index.js` |
+| `ctx` | kľúč spoločnej ukážky alebo zadania z `contexts` |
+| `answer` | poradie správnej možnosti od 0, číslo, alebo zoznam uznaných odpovedí |
+| `words` | namiesto `answer`: slová, ktoré sa uznajú v ľubovoľnom poradí |
+| `explain`, `why` | vysvetlenie riešenia a dôvod, prečo ostatné možnosti neplatia |
+
+Po každej úprave spusti kontrolu. Overí štruktúru testov a prepočíta výsledky z matematiky:
+
+```
+node tests/verify.mjs
+```
+
+Pri zmene matematickej úlohy uprav aj jej prepočet v `tests/verify.mjs`.
