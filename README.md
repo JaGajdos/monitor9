@@ -3,8 +3,9 @@
 Cvičné testy na Testovanie 9 (monitor) z matematiky a slovenského jazyka a literatúry. Web funguje bez prihlásenia, na mobile aj na počítači.
 
 - 6 testov po 30 úloh v štruktúre podľa špecifikácie T9 2027
-- náhodný test: 30 úloh zo všetkých 448, prednosť majú tie, ktoré žiak ešte nerobil
+- náhodný test: 30 úloh zo všetkých 488, v matematike vždy aspoň 12 s obrázkom, prednosť majú tie, ktoré žiak ešte nerobil
 - vyhodnotenie na konci testu alebo po každej otázke, s vysvetlením
+- učivo: 54 krátkych návodov, ako riešiť jednotlivé typy úloh, s precvičením
 - voliteľný časovač (90 a 70 minút), precvičovanie podľa tém, opakovanie chýb
 - papier na kreslenie a výpočty pri každej úlohe, pri matematike aj kalkulačka a prehľad vzorcov
 - odpovede, poznámky a výsledky ostávajú iba v prehliadači žiaka
@@ -25,7 +26,7 @@ Potom otvor http://localhost:8000. Otvorenie súboru `index.html` dvojklikom nef
 
 Úlohy sú v priečinku `data/`, jeden súbor na test. Nový test treba zaradiť do `data/index.js`.
 
-Súbory `data/matb.js`, `matc.js`, `sjlb.js` a `sjlc.js` sú banka: jej úlohy sa objavujú iba v náhodnom teste a pri precvičovaní tém. Stačí pridať úlohu na koniec zoznamu, náhodný test ju začne používať sám. Náhodný test skladá `js/compose.js`: matematika má z každej z 8 tém 3 alebo 4 úlohy, slovenčina 3 ukážky po 7 úloh, báseň s 2 úlohami a 7 samostatných úloh.
+Súbory `data/matb.js`, `matc.js`, `matd.js` (úlohy s obrázkami), `sjlb.js` a `sjlc.js` sú banka: jej úlohy sa objavujú iba v náhodnom teste a pri precvičovaní tém. Stačí pridať úlohu na koniec zoznamu, náhodný test ju začne používať sám. Náhodný test skladá `js/compose.js`: matematika má z každej z 8 tém 3 alebo 4 úlohy, slovenčina 3 ukážky po 7 úloh, báseň s 2 úlohami a 7 samostatných úloh.
 
 | Pole | Význam |
 |---|---|
@@ -35,6 +36,8 @@ Súbory `data/matb.js`, `matc.js`, `sjlb.js` a `sjlc.js` sú banka: jej úlohy s
 | `answer` | poradie správnej možnosti od 0, číslo, alebo zoznam uznaných odpovedí |
 | `words` | namiesto `answer`: slová, ktoré sa uznajú v ľubovoľnom poradí |
 | `explain`, `why` | vysvetlenie riešenia a dôvod, prečo ostatné možnosti neplatia |
+
+Návody sú v `data/learn.js`. Každá nová úloha musí byť priradená aspoň k jednému z nich, kontrola na to upozorní.
 
 Po každej úprave spusti kontrolu. Overí štruktúru testov a prepočíta výsledky z matematiky:
 

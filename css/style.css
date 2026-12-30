@@ -150,3 +150,21 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line)}
 @media(max-height:700px){.keys button{min-height:35px}.calc .ins{min-height:38px}.disp output{font-size:1.25rem}#tools .dock{padding:6px 12px}}
 @media(max-width:350px){.tb{gap:4px}.tb button{font-size:.78rem;padding:4px 5px;min-width:32px}.dock{gap:5px}.dock button{font-size:.88rem;padding:4px}}
 .tests .rnd{border-style:dashed;border-color:var(--fill)}
+
+/* ucivo */
+.learn{margin-top:16px}
+.learn button{background:var(--soft);border-color:var(--fill)}
+.less{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.less button{display:flex;justify-content:space-between;gap:10px;text-align:left}
+.lesson .sum{font-size:1.12rem}
+.lesson .card{margin:12px 0}
+.lesson .card h2{margin:0 0 .4em;font-size:1rem}
+.lesson ol{margin:0;padding-left:1.4em}
+.lesson li{margin:.45em 0}
+.lesson li::marker{font-weight:700;color:var(--brand)}
+.lesson summary{cursor:pointer;font-weight:600;color:var(--brand);padding:8px 0}
+.trap{background:var(--flagbg);border-radius:12px;padding:12px 16px}
+.trap b:first-child{color:var(--flag)}
+button.wide{width:100%}
+.hint{text-align:left;font-size:.93rem;min-height:42px;padding:6px 12px}
+.ch .fig{margin:2px 0}

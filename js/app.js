@@ -2,6 +2,7 @@ import { SUBJECTS, QUESTIONS, CONTEXTS } from '../data/index.js';
 import { isCorrect, isNear, isEmpty, answerText } from './check.js';
 import { initTools, showTools, hideTools, resetTools } from './tools.js';
 import { compose, pick } from './compose.js';
+import { LESSONS } from '../data/learn.js';
 import { FORMULAS } from '../data/formulas.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
@@ -31,6 +32,7 @@ function home() {
   <p>Cvičné testy v štýle Testovania 9. Vyber si test, vypracuj ho a pri každej úlohe si pozri vysvetlenie. Stačí ti mobil: papier na výpočty aj kalkulačku máš priamo v teste.</p>
   ${d > 0 ? `<p class="muted">Do Testovania 9 (17. marca 2027) ${plural(d, 'zostáva', 'zostávajú', 'zostáva')} <b>${d}</b> ${plural(d, 'deň', 'dni', 'dní')}.</p>` : ''}
   ${S && !S.done ? `<div class="card row"><div class="grow"><b>Rozpracované: ${S.title}</b><br><span class="muted">Zodpovedané ${answered()} z ${S.ids.length}</span></div><div class="row"><button data-a="cancel">Zrušiť</button><button class="primary" data-a="resume">Pokračovať</button></div></div>` : ''}
+  <div class="tests learn">${Object.entries(SUBJECTS).map(([k, s]) => `<button data-a="learn" data-s="${k}"><b>💡 Učivo: ${k === 'mat' ? 'matematika' : 'slovenčina'}</b><small>${LESSONS.filter(l => l.subj === k).length} krátkych návodov, ako riešiť úlohy</small></button>`).join('')}</div>
   <h2>Nastavenie</h2>
   <div class="card stack">
     <fieldset><legend>Kedy vyhodnotiť odpovede</legend>
@@ -75,12 +77,13 @@ function input(q, locked) {
   return `<div class="ans ${num ? 'num' : ''}"><input id="in" aria-label="Tvoja odpoveď" placeholder="Odpoveď" value="${esc(a ?? '')}" ${num ? 'inputmode="decimal"' : ''} autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" ${locked ? 'disabled' : ''}>${q.unit ? `<span>${q.unit}</span>` : ''}${num && !locked ? '<button data-a="sign" aria-label="Zmeniť znamienko">+/−</button>' : ''}</div>`;
 }
 function solution(q) {
-  const a = S.ans[q.id], ok = isCorrect(q, a);
+  const a = S.ans[q.id], ok = isCorrect(q, a), l = lessonOf(q.id);
   return `<div class="sol ${ok ? 'ok' : 'no'}" role="status"><div class="verdict">${ok ? '✓ Správne' : isEmpty(a) ? '✗ Bez odpovede' : '✗ Nesprávne'}</div>
   ${isNear(q, a) ? '<p>Slovo máš správne, ale je v ňom chyba v pravopise. Na monitore by sa odpoveď neuznala.</p>' : ''}
   ${ok ? '' : `<p>Správna odpoveď: <b>${answerText(q)}</b></p>`}
   <p>${q.explain}</p>
-  ${q.why ? `<ul class="why">${q.why.map((w, i) => w ? `<li><b>${'ABCD'[i]}</b> – ${w}</li>` : '').join('')}</ul>` : ''}</div>`;
+  ${q.why ? `<ul class="why">${q.why.map((w, i) => w ? `<li><b>${'ABCD'[i]}</b> – ${w}</li>` : '').join('')}</ul>` : ''}
+  <p><button class="hint" data-a="lesson" data-s="${q.subj}" data-l="${l.id}">💡 Ako na to: ${l.title}</button></p></div>`;
 }
 function test() {
   if (!S || S.done) return go(S ? 'vysledok' : '');
@@ -131,6 +134,29 @@ function finish() {
   save(); go('vysledok');
 }
 
+/* ---------- učivo ---------- */
+const lessonOf = id => LESSONS.find(l => l.ids.includes(id));
+const back = () => !S ? '' : S.done ? '<button data-a="result">Späť na výsledok</button>' : '<button data-a="resume">Pokračovať v teste</button>';
+function learn(subj, id) {
+  stopTimer(); hideTools(); app.className = '';
+  const all = LESSONS.filter(l => l.subj === subj), i = all.findIndex(l => l.id === id), s = SUBJECTS[subj];
+  if (!s || (id && i < 0)) return go('');
+  if (!id) {
+    app.innerHTML = `<div class="bar"><button data-a="home">← Domov</button><span class="t"></span>${back()}</div>
+    <h1>Učivo: ${subj === 'mat' ? 'matematika' : 'slovenčina'}</h1><p>Vyber si, čo ti nejde. Každý návod prečítaš asi za minútu a hneď si ho vyskúšaš.</p>
+    ${Object.entries(s.topics).map(([t, n]) => `<h2>${n}</h2><div class="less">${all.filter(l => l.topic === t).map(l => `<button data-a="lesson" data-s="${subj}" data-l="${l.id}"><span>${l.title}</span><span aria-hidden="true">›</span></button>`).join('')}</div>`).join('')}`;
+    return;
+  }
+  const l = all[i], n = Math.min(10, l.ids.length), nb = (x, t) => x ? `<button data-a="lesson" data-s="${subj}" data-l="${x.id}">${t}</button>` : '';
+  app.innerHTML = `<div class="bar"><button data-a="learn" data-s="${subj}">← Učivo</button><span class="t"></span>${back()}</div>
+  <article class="lesson"><h1>${l.title}</h1><p class="sum">${l.sum}</p>
+  <div class="card"><h2>Ako na to</h2><ol>${l.steps.map(x => `<li>${x}</li>`).join('')}</ol>${l.vis}</div>
+  <div class="card"><h2>Príklad</h2><p>${l.ex}</p><details><summary>Ukázať riešenie</summary><p>${l.sol}</p></details></div>
+  <p class="trap"><b>Pozor!</b> ${l.trap}</p>
+  <button class="primary wide" data-a="practice" data-s="${subj}" data-l="${l.id}">Vyskúšať (${n} ${plural(n, 'úloha', 'úlohy', 'úloh')})</button>
+  <div class="nav">${nb(all[i - 1], '← Predošlé')}${nb(all[i + 1], 'Ďalšie →')}</div></article>`;
+}
+
 /* ---------- výsledok ---------- */
 function result() {
   if (!S) return go(''); if (!S.done) return go('test');
@@ -141,7 +167,7 @@ function result() {
   <h1>${S.title}</h1>
   <div class="card"><div class="score">${good.length} z ${n}</div><p>Úspešnosť ${pct(good.length, n)} %${S.timed ? ` · čas ${mmss(S.elapsed)}` : ''}</p>
   ${S.test ? '<p class="muted">NIVaM zostavuje testy tak, aby priemerná úspešnosť bola 50 – 60 %.</p>' : ''}
-  <div class="row">${good.length < n ? '<button class="primary" data-a="retry">Zopakovať chybné</button>' : ''}<button data-a="home">Späť na výber</button></div></div>
+  <div class="row">${good.length < n ? '<button class="primary" data-a="retry">Zopakovať chybné</button>' : ''}${S.lesson ? `<button data-a="lesson" data-s="${S.lesson.split('/')[0]}" data-l="${S.lesson.split('/')[1]}">Späť na návod</button>` : ''}<button data-a="home">Späť na výber</button></div></div>
   ${Object.keys(T).length > 1 ? `<h2>Úspešnosť podľa tém</h2><div class="card">${Object.values(T).sort((a, b) => a.ok / a.n - b.ok / b.n).map(t => `<div class="meter"><span>${t.name}</span><span>${t.ok} z ${t.n}</span><div><i style="width:${pct(t.ok, t.n)}%"></i></div></div>`).join('')}</div>` : ''}
   <h2>Riešenia</h2>
   <label class="opt"><input type="checkbox" id="only"><span>Zobraziť iba chybné</span></label>
@@ -158,7 +184,8 @@ const go = h => { if (location.hash.slice(2) === h) render(); else location.hash
 function render() {
   if (dlg.open) dlg.close();
   const r = location.hash.slice(2);
-  r === 'test' ? test() : r === 'vysledok' ? result() : home(); scrollTo(0, 0);
+  const [p, s, l] = r.split('/');
+  p === 'ucivo' ? learn(s, l) : r === 'test' ? test() : r === 'vysledok' ? result() : home(); scrollTo(0, 0);
 }
 addEventListener('hashchange', render);
 const act = {
@@ -167,6 +194,8 @@ const act = {
   random: d => { const s = SUBJECTS[d.s]; start({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – náhodný test`, ids: compose(d.s, QUESTIONS, s.topics, store.get('seen', {})), timed: prefs.timer, limit: s.minutes * 60 }); },
   test: d => { const s = SUBJECTS[d.s], t = s.tests[d.i]; start({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – test ${+d.i + 1}`, test: t.id, ids: t.questions.map(q => q.id), timed: prefs.timer, limit: s.minutes * 60 }); },
   topic: d => { const s = SUBJECTS[d.s]; start({ title: s.topics[d.t], ids: pick(Object.values(QUESTIONS).filter(q => q.subj === d.s && q.topic === d.t), 10, store.get('seen', {})).map(q => q.id) }); },
+  learn: d => go('ucivo/' + d.s), lesson: d => go(`ucivo/${d.s}/${d.l}`), result: () => go('vysledok'),
+  practice: d => { const l = LESSONS.find(x => x.subj === d.s && x.id === d.l); start({ title: l.title, ids: pick(l.ids.map(i => QUESTIONS[i]), 10, store.get('seen', {})).map(q => q.id), mode: 'each', lesson: `${d.s}/${d.l}` }); },
   retry: () => { const ids = S.ids.filter(i => !isCorrect(QUESTIONS[i], S.ans[i])); start({ title: 'Opakovanie chýb', ids }); },
   pick: d => {
     const q = QUESTIONS[S.ids[S.i]]; S.ans[q.id] = +d.i; save();
