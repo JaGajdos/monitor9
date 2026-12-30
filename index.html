@@ -5,15 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Monitor 9 – precvičovanie na Testovanie 9</title>
 <meta name="description" content="Bezplatné cvičné testy z matematiky a slovenského jazyka v štýle Testovania 9. Bez prihlásenia, aj na mobile, s vysvetlením každej úlohy.">
-<meta name="theme-color" content="#1f4e8c">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231f4e8c'/><text x='16' y='23' font-family='Arial' font-weight='700' font-size='20' text-anchor='middle' fill='white'>9</text></svg>">
-<link rel="stylesheet" href="css/style.css">
+<meta name="theme-color" content="#012e50">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23012e50'/><text x='16' y='23' font-family='Arial' font-weight='700' font-size='20' text-anchor='middle' fill='white'>9</text></svg>">
+<link rel="preload" href="fonts/open-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
+<header id="top"><div class="in">
+  <a class="logo" href="#/" aria-label="Monitor 9, úvod"><b>9</b><span>Monitor 9<small>cvičné testy</small></span></a>
+  <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="nav"><i></i><i></i><i></i></button>
+  <nav id="nav" aria-label="Hlavné menu"><a href="#/">Testy</a><a href="#/ucivo/mat">Učivo: matematika</a><a href="#/ucivo/sjl">Učivo: slovenčina</a></nav>
+</div></header>
 <main id="app"><p class="loading">Načítavam…</p></main>
 <noscript>Na spustenie testov je potrebný JavaScript.</noscript>
 <section id="tools" hidden></section>
 <dialog id="dlg"></dialog>
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/app.js?v=2"></script>
 </body>
 </html>

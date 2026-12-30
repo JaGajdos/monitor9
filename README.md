@@ -46,3 +46,5 @@ node tests/verify.mjs
 ```
 
 Pri zmene matematickej úlohy uprav aj jej prepočet v `tests/verify.mjs`.
+
+Písma Montserrat a Open Sans sú v priečinku `fonts/` pod licenciou SIL OFL. Po zmene `css/style.css` alebo `js/app.js` zvýš v `index.html` číslo za `?v=`, aby prehliadače nepoužili starú verziu.
