@@ -250,3 +250,6 @@ dialog .trap{margin:14px 0 0}
 .tabs button[aria-selected=true]{background:var(--navy);border-color:var(--navy);color:#fff}
 #panel>p:first-child{margin-top:0}
 #panel:has(>.plus)+footer{border-top:0;margin-top:14px}
+.ans.wide input{max-width:none;font-size:1rem}
+.side:empty{visibility:hidden}
+#zmsg:empty{display:none}

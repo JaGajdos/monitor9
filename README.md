@@ -8,7 +8,7 @@ Cvičné testy na Testovanie 9 (monitor) z matematiky a slovenského jazyka a li
 - učivo: 54 krátkych návodov, ako riešiť jednotlivé typy úloh, s precvičením
 - voliteľný časovač (90 a 70 minút), precvičovanie podľa tém, opakovanie chýb
 - papier na kreslenie a výpočty pri každej úlohe, pri matematike aj kalkulačka a prehľad vzorcov
-- odpovede, poznámky a výsledky ostávajú iba v prehliadači žiaka
+- odpovede, poznámky a výsledky ostávajú iba v prehliadači žiaka, ak rodič nezapne posielanie do svojej Google tabuľky
 
 Úlohy sú pôvodné. Projekt nie je oficiálnym webom NIVaM. Oficiálne testy sú na [stránke NIVaM](https://www2.nucem.sk/sk/merania/narodne-merania/testovanie-9).
 
@@ -48,3 +48,7 @@ node tests/verify.mjs
 Pri zmene matematickej úlohy uprav aj jej prepočet v `tests/verify.mjs`.
 
 Písma Montserrat a Open Sans sú v priečinku `fonts/` pod licenciou SIL OFL. Po zmene zvýš číslo za `?v=` v `index.html` aj v importoch na začiatku `js/app.js`, aby prehliadače nepoužili starú verziu.
+
+## Posielanie výsledkov do Google tabuľky
+
+Zapína sa pre jedno zariadenie na stránke `#/zber`, kde je aj postup. Skript pre tabuľku je `zber/skript.gs`, odosielanie rieši `js/report.js`. Odpoveď sa pošle pri odchode z úlohy alebo po jej skontrolovaní, bez internetu čaká vo fronte. Adresa tabuľky ani prezývka v repozitári nie sú. Po zmene skriptu ho treba v Apps Script znova nasadiť (Spravovať nasadenia → nová verzia).
