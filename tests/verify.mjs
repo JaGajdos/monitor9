@@ -1,6 +1,7 @@
 // Kontrola obsahu: node tests/verify.mjs
 import assert from 'node:assert/strict';
-import { SUBJECTS, CONTEXTS } from '../data/index.js';
+import { SUBJECTS, CONTEXTS, QUESTIONS } from '../data/index.js';
+import { compose } from '../js/compose.js';
 import { evaluate, show } from '../js/calc.js';
 import { isCorrect, isNear, parseNum } from '../js/check.js';
 const shoe = p => Math.abs(p.reduce((s, [x, y], i) => { const [a, b] = p[(i + 1) % p.length]; return s + x * b - a * y; }, 0)) / 2;
@@ -16,16 +17,26 @@ const X = {
   mat2: [12 - 3 - 5, 210 / 70 * 60 - 140, r(420 * .55 / 3), Math.floor(99 / 3), 180 - 35 - 70, range(1, 20).filter(n => 20 % n === 0).length * 5, 80 * 35 * 35 / 1000, 5600 / 2800, 1800 / 90, first(x => 2 * x + 1 === 3 * (x - 4)), r(pi * 7), 60 / 25, 15 / 25 * 100, r(10 - 1.5 * 1.6 - .8 * 3.2), Math.max(...range(1, 36).filter(d => 84 % d + 60 % d + 36 % d === 0)),
     45, 14 / 35 * 60, r(150 * 1.2 * .8), 'násobkom čísla 4', '8.A', r(2.4 * 1.6 / 2 * 3), r(3.84 + 12 + 7.2), first(h => 3 * h + 3 * (2 * h / 3) === 1500), 15, 25 + 13 + 9 + Math.hypot(9, 12), 5, [1, 2, 3].reduce(n => n % 4 ? 3 * n + 1 : n / 2, 28), '3,5 l', 'aspoň jeden', 'Obchod D'],
   mat3: [2 * -7 - 12, 20 / 125 * 100, 100, r(160 + pi * 50), 54 * 2 / 3, shoe([[2, 0], [5, 2], [3, 5], [0, 3]]), 350 / 7 * 2, 6 * 19 - 70, first(n => n % 6 === 3 && n % 8 === 3, 31, 59), r(21 / 1.4 * 2.5), 3010 / 7, 465 * 4 + 155 * 6, first(x => 7 * x - 4 === 101) * 3, Math.sqrt(150 / 6) ** 3, range(0, 124).filter(n => { const a = n % 5, b = Math.floor(n / 5) % 5, c = Math.floor(n / 25); return a !== b && b !== c; }).length,
-    r(22 - .9), Math.ceil(r(26 * 1.1 / 2.2)), 40 / .08, perms([...'EACBD']).filter(p => { const i = c => p.indexOf(c); return i('E') < i('A') && i('C') === i('A') + 1 && i('A') < i('B') && i('D') === 4; }).map(p => ({ C: 'Cyril' })[p[2]]).join(), dice.filter(s => s >= 10).length === 6 && '>1<|>6<', 2400 * 36 / 360, r(960 * .15 / 2400 * 100), Math.max(...range(-20, 20).filter(x => 4 * (x - 1) < 2 * x + 9)), 'kosoštvorec', 140 - Math.hypot(60, 80), 9, 2 * Math.min(20, 21) + Math.min(45, 40), 12 * 25 * .85 + 600, '10.50', 'nepršalo']
+    r(22 - .9), Math.ceil(r(26 * 1.1 / 2.2)), 40 / .08, perms([...'EACBD']).filter(p => { const i = c => p.indexOf(c); return i('E') < i('A') && i('C') === i('A') + 1 && i('A') < i('B') && i('D') === 4; }).map(p => ({ C: 'Cyril' })[p[2]]).join(), dice.filter(s => s >= 10).length === 6 && '>1<|>6<', 2400 * 36 / 360, r(960 * .15 / 2400 * 100), Math.max(...range(-20, 20).filter(x => 4 * (x - 1) < 2 * x + 9)), 'kosoštvorec', 140 - Math.hypot(60, 80), 9, 2 * Math.min(20, 21) + Math.min(45, 40), 12 * 25 * .85 + 600, '10.50', 'nepršalo'],
+  matb: [-6 * (2 - 5) - 4 ** 2 / 2, 35 / (1 / 4 / 2), first(n => (1234 + n) % 9 === 0), r(7.2 / .45), '−0,205', '1,5 · 10⁸', Math.max(...range(1, 132).filter(d => 180 % d + 132 % d === 0)), '>1<|>2<',
+    r(1800 * 1.03), r(.6 / .12), 350000 / 25000, 1700 / 17 * 2, 3 * 8 / 4, 'o 25 %', 15 / 5 * 9, 150 / 1.25,
+    first(x => 3 * x + 2 * x === 60), first(n => n + n - 1 + n - 2 === 96), first(x => 2 * x + 1.5 * (40 - x) === 71, 0, 40), 9 + 24, '4x + 6', '>o<|>2<|− b', '2x + 9 = 5', '4(3a − 2)',
+    21 + Math.hypot(9, 12), 14 * 6 / 8, 180 / 9 * 4, 4 * Math.sqrt(196), '4 cm, 7 cm, 10 cm', r(100 - pi * 25), 180 - 65, 6,
+    25 * 10 * 1.6 / 80, 48 + 24 * 15, (96 / 12) ** 3, 8 * 6 * 4, 3500, 360 / 45, 3 ** 3, 18 / 3 * 2,
+    75 - 56, r(65 * 3.2), 65 / 5, (10 * 162 + 15 * 172) / 25, 'aprílom a májom', 360 * .3, 6 / 20 * 100, 60 / 4,
+    3 * 4 * 2, perms([1, 2, 3, 4, 5]).length, r(.35 * 20), range(10, 99).filter(n => n % 2 && Math.floor(n / 10) % 2).length, 'deliteľ čísla 6', range(0, 7).filter(n => [n & 1, n & 2, n & 4].filter(Boolean).length === 1).length === 3 && '>3<|>8<', 3 * 4, 12 / 200 * 100,
+    [1, 2, 3, 4, 5, 6, 7].reduce((a, b) => a + b, 3), 4, 17 + 14 - (28 - 5), 120 / 8 + 1, ['streda', 'štvrtok', 'piatok', 'sobota', 'nedeľa', 'pondelok', 'utorok'][100 % 7], 'najviac dvaja',
+    ['Adam', 'Boris', 'Cyril'].find(x => [x === 'Boris', x !== 'Boris', x !== 'Cyril'].filter(Boolean).length === 1), range(1, 999).every(n => n % 3 === 0 || n % 6 !== 0) && 'nie je deliteľné tromi, nie je deliteľné ani šiestimi']
 };
 const strip = s => s.replace(/<svg.*?<\/svg>/gs, ' ').replace(/<[^>]+>/g, ' ');
 const num = s => parseFloat(strip(s).replace(/−/g, '-').replace(/(\d) (?=\d{3})/g, '$1').replace(',', '.'));
 let n = 0; const seen = new Set();
-for (const [k, S] of Object.entries(SUBJECTS)) for (const t of S.tests) {
-  assert.equal(t.questions.length, 30, t.id);
+for (const [k, S] of Object.entries(SUBJECTS)) for (const t of [...S.tests, S.bank]) {
+  const bank = t === S.bank;
+  if (!bank) assert.equal(t.questions.length, 30, t.id); else if (k === 'mat') assert.equal(X.matb.length, t.questions.length);
   const by = f => t.questions.filter(f).length;
-  assert.equal(by(q => q.type === 'choice'), k === 'mat' ? 15 : 20, t.id + ' výber');
-  if (k === 'sjl') for (const c of 'abc') assert.equal(by(q => q.ctx === `${t.id}-${c}`), 7, t.id + c);
+  if (!bank) assert.equal(by(q => q.type === 'choice'), k === 'mat' ? 15 : 20, t.id + ' výber');
+  if (k === 'sjl' && !bank) for (const c of 'abc') assert.equal(by(q => q.ctx === `${t.id}-${c}`), 7, t.id + c);
   const L = [0, 0, 0, 0];
   t.questions.forEach((q, i) => {
     const w = q.id; n++;
@@ -48,7 +59,24 @@ assert.equal(parseNum('1,10'), 1.1); assert.equal(parseNum('−21 '), -21); asse
 const T = (answer, a) => isCorrect({ type: 'text', answer }, a);
 assert(T(['žuť'], ' Žuť. ')); assert(!T(['žuť'], 'zut')); assert(!T(['grécky'], 'grécki')); assert(isNear({ type: 'text', answer: ['grécky'] }, 'grecki')); assert(!T(['Piešťan'], 'piešťan'));
 assert(isCorrect({ type: 'text', words: ['umyl', 'hlučný', 'učil'] }, 'Učil – umyl hlučný')); assert(!isCorrect({ type: 'text', words: ['umyl', 'hlučný', 'učil'] }, 'umyl učil'));
+assert(isCorrect({ type: 'text', words: ['nízky', 'vysoký'] }, 'vysoký a nízky'));
 for (const [e, v] of [['2+3×4', 14], ['(2+3)×4', 20], ['0,1+0,2', .3], ['√(9+16)', 5], ['√16²', 16], ['−5²', -25], ['12÷−4', -3], ['2(3+1)', 8], ['3,14×0,7×500', 1099], ['10−4−3', 3], ['100÷4÷5', 5], ['(2+3', 5]]) assert.equal(evaluate(e), v, e);
 for (const e of ['5÷0', '2+', '√−4', '√(1−2)', '3)', '']) assert.throws(() => evaluate(e), e);
 assert.equal(show(1 / 3), '0,3333333333'); assert.equal(show(-2.5), '−2,5'); assert.equal(show(1e12), '1000000000000');
+// Náhodné testy
+for (const [k, S] of Object.entries(SUBJECTS)) {
+  const seen = {}, used = new Set(); let firstRepeat = 0;
+  for (let i = 1; i <= 400; i++) {
+    const ids = compose(k, QUESTIONS, S.topics, i <= 200 ? seen : {}), Q = ids.map(x => QUESTIONS[x]);
+    assert.equal(new Set(ids).size, 30, k + ' náhodný test má 30 rôznych úloh'); assert(Q.every(q => q.subj === k));
+    assert.equal(Q.filter(q => q.type === 'choice').length, k === 'mat' ? 15 : 20);
+    if (k === 'mat') { assert(Q.slice(0, 15).every(q => q.type === 'number')); for (const t of Object.keys(S.topics)) assert([3, 4].includes(Q.filter(q => q.topic === t).length), t); }
+    else { for (const [a, b, s] of [[0, 7, 'a'], [7, 14, 'b'], [14, 21, 'c'], [26, 28, 'd']]) assert(new Set(Q.slice(a, b).map(q => q.ctx)).size === 1 && Q[a].ctx.split('-')[1][0] === s, 'ukážka ' + s); assert.equal(Q.filter(q => q.ctx).length, 23); }
+    const c = Q.map(q => q.ctx).filter((x, j, a) => x && x !== a[j - 1]); if (k === 'sjl') assert.equal(new Set(c).size, c.length);
+    if (!firstRepeat && ids.some(x => used.has(x))) firstRepeat = i;
+    ids.forEach(x => { used.add(x); if (i <= 200) seen[x] = (seen[x] ?? 0) + 1; });
+  }
+  assert(Object.values(QUESTIONS).filter(q => q.subj === k).every(q => used.has(q.id)), k + ': každá úloha sa niekedy vyberie');
+  console.log(k, 'prvé opakovanie úlohy v náhodnom teste č.', firstRepeat);
+}
 console.log('OK,', n, 'úloh');

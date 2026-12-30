@@ -149,3 +149,4 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line)}
 .calc .ins{width:100%;min-height:42px;padding:4px}
 @media(max-height:700px){.keys button{min-height:35px}.calc .ins{min-height:38px}.disp output{font-size:1.25rem}#tools .dock{padding:6px 12px}}
 @media(max-width:350px){.tb{gap:4px}.tb button{font-size:.78rem;padding:4px 5px;min-width:32px}.dock{gap:5px}.dock button{font-size:.88rem;padding:4px}}
+.tests .rnd{border-style:dashed;border-color:var(--fill)}

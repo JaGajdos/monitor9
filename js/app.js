@@ -1,6 +1,7 @@
 import { SUBJECTS, QUESTIONS, CONTEXTS } from '../data/index.js';
 import { isCorrect, isNear, isEmpty, answerText } from './check.js';
 import { initTools, showTools, hideTools, resetTools } from './tools.js';
+import { compose, pick } from './compose.js';
 import { FORMULAS } from '../data/formulas.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
@@ -29,7 +30,7 @@ function home() {
   <h1>Monitor 9</h1>
   <p>Cvičné testy v štýle Testovania 9. Vyber si test, vypracuj ho a pri každej úlohe si pozri vysvetlenie. Stačí ti mobil: papier na výpočty aj kalkulačku máš priamo v teste.</p>
   ${d > 0 ? `<p class="muted">Do Testovania 9 (17. marca 2027) ${plural(d, 'zostáva', 'zostávajú', 'zostáva')} <b>${d}</b> ${plural(d, 'deň', 'dni', 'dní')}.</p>` : ''}
-  ${S && !S.done ? `<div class="card row"><div class="grow"><b>Rozpracované: ${S.title}</b><br><span class="muted">Zodpovedané ${answered()} z ${S.ids.length}</span></div><button class="primary" data-a="resume">Pokračovať</button></div>` : ''}
+  ${S && !S.done ? `<div class="card row"><div class="grow"><b>Rozpracované: ${S.title}</b><br><span class="muted">Zodpovedané ${answered()} z ${S.ids.length}</span></div><div class="row"><button data-a="cancel">Zrušiť</button><button class="primary" data-a="resume">Pokračovať</button></div></div>` : ''}
   <h2>Nastavenie</h2>
   <div class="card stack">
     <fieldset><legend>Kedy vyhodnotiť odpovede</legend>
@@ -41,8 +42,8 @@ function home() {
   ${Object.entries(SUBJECTS).map(([k, s]) => `
   <h2>${s.name}</h2>
   <p class="muted">30 úloh, ${s.minutes} minút. ${s.info}.</p>
-  <div class="tests">${s.tests.map((t, i) => `<button data-a="test" data-s="${k}" data-i="${i}"><b>Test ${i + 1}</b><small>${best[t.id] !== undefined ? `Najlepší výsledok ${best[t.id]} z 30` : 'Zatiaľ nevypracovaný'}</small></button>`).join('')}</div>
-  <p><b>Precvičiť jednu tému</b> <span class="muted">(najviac 10 náhodných úloh, bez časového limitu)</span></p>
+  <div class="tests">${s.tests.map((t, i) => `<button data-a="test" data-s="${k}" data-i="${i}"><b>Test ${i + 1}</b><small>${best[t.id] !== undefined ? `Najlepší výsledok ${best[t.id]} z 30` : 'Zatiaľ nevypracovaný'}</small></button>`).join('')}<button class="rnd" data-a="random" data-s="${k}"><b>🎲 Náhodný test</b><small>${k === 'mat' ? '30 úloh rovnomerne zo všetkých tém' : '30 úloh v rovnakom zložení ako na monitore'}, prednostne nové</small></button></div>
+  <p><b>Precvičiť jednu tému</b> <span class="muted">(10 náhodných úloh, prednostne nové, bez časového limitu)</span></p>
   <div class="chips">${Object.entries(s.topics).map(([t, n]) => `<button data-a="topic" data-s="${k}" data-t="${t}">${n}</button>`).join('')}</div>`).join('')}
   <footer class="muted">
     <p>Úlohy sú pôvodné a cvičné. Stránka nie je oficiálnym webom NIVaM ani Testovania 9. Oficiálne testy z minulých rokov nájdeš na <a href="https://www2.nucem.sk/sk/merania/narodne-merania/testovanie-9">stránke NIVaM</a>.</p>
@@ -50,13 +51,15 @@ function home() {
   </footer>`;
 }
 
+function cancel() {
+  S = null; notes = {}; save(); store.set('notes', notes); resetTools(); dlg.close(); home();
+}
 function start(o) {
   if (S && !S.done && answered() && !confirm(`Máš rozpracované: ${S.title}. Začať nové a rozpracované zahodiť?`)) return;
   S = { ans: {}, flag: {}, chk: {}, i: 0, elapsed: 0, limit: 0, mode: prefs.mode, timed: false, done: false, ...o };
   notes = {}; store.set('notes', notes); resetTools();
   save(); go('test');
 }
-const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 /* ---------- test ---------- */
 const ctxHtml = q => q.ctx ? CONTEXTS[q.ctx] : null;
@@ -123,6 +126,8 @@ function finish() {
   stopTimer(); S.done = true;
   const ok = S.ids.filter(i => isCorrect(QUESTIONS[i], S.ans[i])).length;
   if (S.test) { const b = store.get('best', {}); b[S.test] = Math.max(b[S.test] ?? 0, ok); store.set('best', b); }
+  // Koľkokrát žiak úlohu zodpovedal – náhodný výber uprednostní nové úlohy
+  const seen = store.get('seen', {}); for (const i of S.ids) if (!isEmpty(S.ans[i])) seen[i] = (seen[i] ?? 0) + 1; store.set('seen', seen);
   save(); go('vysledok');
 }
 
@@ -158,8 +163,10 @@ function render() {
 addEventListener('hashchange', render);
 const act = {
   home: () => go(''), resume: () => go('test'), close: () => dlg.close(),
+  cancel: () => openDlg(`<h3>Zrušiť rozpracovaný test?</h3><p>${S.title}: tvoje odpovede a poznámky sa vymažú a test sa nevyhodnotí.</p><div class="nav"><button data-a="close">Ponechať</button><button class="primary" data-a="drop">Zrušiť test</button></div>`), drop: cancel,
+  random: d => { const s = SUBJECTS[d.s]; start({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – náhodný test`, ids: compose(d.s, QUESTIONS, s.topics, store.get('seen', {})), timed: prefs.timer, limit: s.minutes * 60 }); },
   test: d => { const s = SUBJECTS[d.s], t = s.tests[d.i]; start({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – test ${+d.i + 1}`, test: t.id, ids: t.questions.map(q => q.id), timed: prefs.timer, limit: s.minutes * 60 }); },
-  topic: d => { const s = SUBJECTS[d.s]; start({ title: s.topics[d.t], ids: shuffle(Object.values(QUESTIONS).filter(q => q.subj === d.s && q.topic === d.t).map(q => q.id)).slice(0, 10) }); },
+  topic: d => { const s = SUBJECTS[d.s]; start({ title: s.topics[d.t], ids: pick(Object.values(QUESTIONS).filter(q => q.subj === d.s && q.topic === d.t), 10, store.get('seen', {})).map(q => q.id) }); },
   retry: () => { const ids = S.ids.filter(i => !isCorrect(QUESTIONS[i], S.ans[i])); start({ title: 'Opakovanie chýb', ids }); },
   pick: d => {
     const q = QUESTIONS[S.ids[S.i]]; S.ans[q.id] = +d.i; save();

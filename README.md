@@ -3,6 +3,7 @@
 Cvičné testy na Testovanie 9 (monitor) z matematiky a slovenského jazyka a literatúry. Web funguje bez prihlásenia, na mobile aj na počítači.
 
 - 6 testov po 30 úloh v štruktúre podľa špecifikácie T9 2027
+- náhodný test: 30 úloh zo všetkých 314, prednosť majú tie, ktoré žiak ešte nerobil
 - vyhodnotenie na konci testu alebo po každej otázke, s vysvetlením
 - voliteľný časovač (90 a 70 minút), precvičovanie podľa tém, opakovanie chýb
 - papier na kreslenie a výpočty pri každej úlohe, pri matematike aj kalkulačka a prehľad vzorcov
@@ -23,6 +24,8 @@ Potom otvor http://localhost:8000. Otvorenie súboru `index.html` dvojklikom nef
 ## Úprava a pridanie úloh
 
 Úlohy sú v priečinku `data/`, jeden súbor na test. Nový test treba zaradiť do `data/index.js`.
+
+Súbory `data/matb.js` a `data/sjlb.js` sú banka: jej úlohy sa objavujú iba v náhodnom teste a pri precvičovaní tém. Stačí pridať úlohu na koniec zoznamu, náhodný test ju začne používať sám. Náhodný test skladá `js/compose.js`: matematika má z každej z 8 tém 3 alebo 4 úlohy, slovenčina 3 ukážky po 7 úloh, báseň s 2 úlohami a 7 samostatných úloh.
 
 | Pole | Význam |
 |---|---|
