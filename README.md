@@ -5,7 +5,8 @@ Cvičné testy na Testovanie 9 (monitor) z matematiky a slovenského jazyka a li
 - 6 testov po 30 úloh v štruktúre podľa špecifikácie T9 2027
 - vyhodnotenie na konci testu alebo po každej otázke, s vysvetlením
 - voliteľný časovač (90 a 70 minút), precvičovanie podľa tém, opakovanie chýb
-- odpovede a výsledky ostávajú iba v prehliadači žiaka
+- papier na kreslenie a výpočty pri každej úlohe, pri matematike aj kalkulačka a prehľad vzorcov
+- odpovede, poznámky a výsledky ostávajú iba v prehliadači žiaka
 
 Úlohy sú pôvodné. Projekt nie je oficiálnym webom NIVaM. Oficiálne testy sú na [stránke NIVaM](https://www2.nucem.sk/sk/merania/narodne-merania/testovanie-9).
 

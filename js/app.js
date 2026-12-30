@@ -1,5 +1,6 @@
 import { SUBJECTS, QUESTIONS, CONTEXTS } from '../data/index.js';
 import { isCorrect, isNear, isEmpty, answerText } from './check.js';
+import { initTools, showTools, hideTools, resetTools } from './tools.js';
 import { FORMULAS } from '../data/formulas.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
@@ -11,6 +12,7 @@ const store = {
 let S = store.get('session', null);
 if (S && !(Array.isArray(S.ids) && S.ids.length && S.ids.every(i => QUESTIONS[i]))) S = null;
 let prefs = store.get('prefs', { mode: 'end', timer: true });
+let notes = store.get('notes', {});
 let tick = 0, last = 0;
 const save = () => store.set('session', S);
 const pct = (a, b) => Math.round(a / b * 100);
@@ -21,11 +23,11 @@ const daysLeft = () => { const n = new Date(); return Math.round((Date.UTC(2027,
 
 /* ---------- úvod ---------- */
 function home() {
-  stopTimer(); app.className = '';
+  stopTimer(); hideTools(); app.className = '';
   const best = store.get('best', {}), d = daysLeft();
   app.innerHTML = `
   <h1>Monitor 9</h1>
-  <p>Cvičné testy v štýle Testovania 9. Vyber si test, vypracuj ho a pri každej úlohe si pozri vysvetlenie.</p>
+  <p>Cvičné testy v štýle Testovania 9. Vyber si test, vypracuj ho a pri každej úlohe si pozri vysvetlenie. Stačí ti mobil: papier na výpočty aj kalkulačku máš priamo v teste.</p>
   ${d > 0 ? `<p class="muted">Do Testovania 9 (17. marca 2027) ${plural(d, 'zostáva', 'zostávajú', 'zostáva')} <b>${d}</b> ${plural(d, 'deň', 'dni', 'dní')}.</p>` : ''}
   ${S && !S.done ? `<div class="card row"><div class="grow"><b>Rozpracované: ${S.title}</b><br><span class="muted">Zodpovedané ${answered()} z ${S.ids.length}</span></div><button class="primary" data-a="resume">Pokračovať</button></div>` : ''}
   <h2>Nastavenie</h2>
@@ -44,13 +46,14 @@ function home() {
   <div class="chips">${Object.entries(s.topics).map(([t, n]) => `<button data-a="topic" data-s="${k}" data-t="${t}">${n}</button>`).join('')}</div>`).join('')}
   <footer class="muted">
     <p>Úlohy sú pôvodné a cvičné. Stránka nie je oficiálnym webom NIVaM ani Testovania 9. Oficiálne testy z minulých rokov nájdeš na <a href="https://www2.nucem.sk/sk/merania/narodne-merania/testovanie-9">stránke NIVaM</a>.</p>
-    <p>Stránka nevyžaduje prihlásenie. Tvoje odpovede ostávajú iba v tomto prehliadači.</p>
+    <p>Stránka nevyžaduje prihlásenie. Tvoje odpovede a poznámky ostávajú iba v tomto prehliadači.</p>
   </footer>`;
 }
 
 function start(o) {
   if (S && !S.done && answered() && !confirm(`Máš rozpracované: ${S.title}. Začať nové a rozpracované zahodiť?`)) return;
   S = { ans: {}, flag: {}, chk: {}, i: 0, elapsed: 0, limit: 0, mode: prefs.mode, timed: false, done: false, ...o };
+  notes = {}; store.set('notes', notes); resetTools();
   save(); go('test');
 }
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -79,14 +82,14 @@ function solution(q) {
 function test() {
   if (!S || S.done) return go(S ? 'vysledok' : '');
   const q = QUESTIONS[S.ids[S.i]], c = ctxHtml(q), n = S.ids.length, locked = !!S.chk[q.id], end = S.i === n - 1;
-  app.className = c ? 'wide' : '';
+  app.className = 'run' + (c ? ' wide' : '');
   app.innerHTML = `
   <div class="bar"><button data-a="home" aria-label="Domov">✕</button><span class="t">${S.title}</span>${S.timed ? '<span class="timer" id="tm"></span>' : ''}<button data-a="list">${S.i + 1} / ${n} ▾</button></div>
   <div class="prog"><i style="width:${pct(answered(), n)}%"></i></div>
   <div class="split ${c ? 'has' : ''}">
     ${c ? `<details class="card ctx" open><summary>${c.title}</summary><div class="body" tabindex="0">${c.html}</div></details>` : ''}
     <section class="card">
-      <div class="qn"><span>Úloha ${String(S.i + 1).padStart(2, '0')}</span><span class="row">${q.subj === 'mat' ? '<button data-a="formulas">Vzorce</button>' : ''}<button data-a="flag" aria-pressed="${!!S.flag[q.id]}">⚑ Vrátiť sa</button></span></div>
+      <div class="qn"><span>Úloha ${String(S.i + 1).padStart(2, '0')}</span><span class="row"><button data-a="flag" aria-pressed="${!!S.flag[q.id]}">⚑ Vrátiť sa</button></span></div>
       <div class="q">${q.q}</div>
       ${input(q, locked)}
       <div id="sol">${locked ? solution(q) : ''}</div>
@@ -94,6 +97,7 @@ function test() {
       <div class="nav"><button data-a="prev" ${S.i ? '' : 'disabled'}>Späť</button><button class="${S.mode === 'end' || locked ? 'primary' : ''}" data-a="${end ? 'finish' : 'next'}">${end ? 'Ukončiť test' : 'Ďalej'}</button></div>
     </section>
   </div>`;
+  showTools(q, (q.q + (c?.html ?? '')).match(/<svg.*?<\/svg>/s)?.[0]);
   startTimer();
 }
 function move(i) {
@@ -125,7 +129,7 @@ function finish() {
 /* ---------- výsledok ---------- */
 function result() {
   if (!S) return go(''); if (!S.done) return go('test');
-  stopTimer(); app.className = '';
+  stopTimer(); hideTools(); app.className = '';
   const n = S.ids.length, good = S.ids.filter(i => isCorrect(QUESTIONS[i], S.ans[i])), T = {};
   for (const id of S.ids) { const q = QUESTIONS[id], t = T[q.topic] ??= { n: 0, ok: 0, name: SUBJECTS[q.subj].topics[q.topic] }; t.n++; if (good.includes(id)) t.ok++; }
   app.innerHTML = `
@@ -181,5 +185,10 @@ document.addEventListener('change', e => {
   else if (e.target.id === 'only') return document.querySelectorAll('.res').forEach(r => { r.hidden = e.target.checked && r.dataset.ok === 'true'; });
   else return;
   store.set('prefs', prefs);
+});
+initTools({
+  notes: () => notes, saveNotes: () => store.set('notes', notes),
+  canInsert: () => { const e = $('#in'); return !!e && !e.disabled && QUESTIONS[S.ids[S.i]].type === 'number'; },
+  insert: v => { const e = $('#in'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.scrollIntoView({ block: 'center' }); }
 });
 render();

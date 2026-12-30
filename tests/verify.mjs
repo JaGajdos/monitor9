@@ -1,6 +1,7 @@
 // Kontrola obsahu: node tests/verify.mjs
 import assert from 'node:assert/strict';
 import { SUBJECTS, CONTEXTS } from '../data/index.js';
+import { evaluate, show } from '../js/calc.js';
 import { isCorrect, isNear, parseNum } from '../js/check.js';
 const shoe = p => Math.abs(p.reduce((s, [x, y], i) => { const [a, b] = p[(i + 1) % p.length]; return s + x * b - a * y; }, 0)) / 2;
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -47,4 +48,7 @@ assert.equal(parseNum('1,10'), 1.1); assert.equal(parseNum('−21 '), -21); asse
 const T = (answer, a) => isCorrect({ type: 'text', answer }, a);
 assert(T(['žuť'], ' Žuť. ')); assert(!T(['žuť'], 'zut')); assert(!T(['grécky'], 'grécki')); assert(isNear({ type: 'text', answer: ['grécky'] }, 'grecki')); assert(!T(['Piešťan'], 'piešťan'));
 assert(isCorrect({ type: 'text', words: ['umyl', 'hlučný', 'učil'] }, 'Učil – umyl hlučný')); assert(!isCorrect({ type: 'text', words: ['umyl', 'hlučný', 'učil'] }, 'umyl učil'));
+for (const [e, v] of [['2+3×4', 14], ['(2+3)×4', 20], ['0,1+0,2', .3], ['√(9+16)', 5], ['√16²', 16], ['−5²', -25], ['12÷−4', -3], ['2(3+1)', 8], ['3,14×0,7×500', 1099], ['10−4−3', 3], ['100÷4÷5', 5], ['(2+3', 5]]) assert.equal(evaluate(e), v, e);
+for (const e of ['5÷0', '2+', '√−4', '√(1−2)', '3)', '']) assert.throws(() => evaluate(e), e);
+assert.equal(show(1 / 3), '0,3333333333'); assert.equal(show(-2.5), '−2,5'); assert.equal(show(1e12), '1000000000000');
 console.log('OK,', n, 'úloh');
