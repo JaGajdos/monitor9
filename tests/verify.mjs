@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { SUBJECTS, CONTEXTS, QUESTIONS } from '../data/index.js';
 import { LESSONS } from '../data/learn.js';
+import { MODEL } from '../data/model.js';
 import { compose } from '../js/compose.js';
 import { evaluate, show } from '../js/calc.js';
 import { isCorrect, isNear, parseNum } from '../js/check.js';
@@ -39,7 +40,15 @@ const X = {
   matd: [r(-3 * 2 / 5), -6 + 9, '>3<|>8<', 'častí: 6, vyfarbené: 4', 650 * 3 / 5, 8 / 25 * 100, 40 / 8 * 5, 8 * 20000 / 1e5, 45 / 3, r(14 / .35 - 14),
     first(x => 3 * x + 2 === x + 8), '6x + 1', (17 + 4) / 3, first(x => 5 + x + x + 8 === 31), '3x + 15', 2 * (24 + 8), r(4 * pi * 10 / 2), 48 + 62, 144 - 2 * 12, 'rovnoramenný lichobežník',
     3 * 2 * 3 - 12, 'vzadu ľavý"', 6 * 4 * 3, (30 * 40 + 30 * 20) * 100 / 1000, 50 * 40 * 12 / 1000, 800 - 730, '6.A', 4, 'od 9. do 12.', 'bus 50 %, pešo 25 %, auto 25 %',
-    '>3<|>8<', 2 * 3 + 1, 10, 'tmavé guľôčky: 3, svetlé guľôčky: 3', 3, 1 + 4 * 10, 'doprava hore', '20 žiakov', 24 - 5 - 8, 3]
+    '>3<|>8<', 2 * 3 + 1, 10, 'tmavé guľôčky: 3, svetlé guľôčky: 3', 3, 1 + 4 * 10, 'doprava hore', '20 žiakov', 24 - 5 - 8, 3],
+  mate: [r(3 / 4 * 16 - 2.5 / .5), r(2 * .25 - -3 * .25), range(1, 36).filter(d => 36 % d === 0).length, 56 / 8 * 5, '−0,65', '>11<|>8<', `2 h ${r(.4 * 60)} min`, 'Štvorčekov: 16, vyfarbené: 4',
+    r((45 - 36) / 45 * 100), 25 - r(25 * .12), r(6.5 * 340 / 100), 10 / 4 * 7, r((1.5 - .6) / (10 / 60)), 100 / 40 * 100, 5e5 / 2 === 250000 && '1 : 250 000', 240 / 3 / 2 * 5 * 3,
+    first(x => 3 * (x + 5) === 2 * (2 * x - 1)), first(x => 2 * (x + x + 2) === 36), 2 * first(x => x + 2 * x + 2 * x - 10 === 100) - 10, 2 * first(x => x + 2 * x + x + 20 === 180), '5x²', '>F − 32<|>1,8<', '3x − 1 ≥ 5', '5a − 4',
+    8 * 5 + 8 * 3 / 2, 4 * Math.hypot(6, 8), (180 - (90 - 60)) / 2, r(pi * 36 / 4), shoe([[1, 1], [4, 0], [5, 3], [2, 4]]), '1, 4; 2, 3; 1, 4; 1, 2, 3, 4', 6 * 3 / 2, 16 * 3 === 8 * 6 && 2 * (16 + 3) > 2 * (8 + 6) && 'Obsah sa nezmení, obvod sa zväčší',
+    (3 + 1 + 2) * 2 ** 3, 2 * (10 * 4 + 10 * 3 + 4 * 3), 6 * 8 / 2 * 5, r(120 * 80 * .15), '2, 1, 3"', 'D', (10 / 2) ** 3, Math.sqrt(200 / 8),
+    3 * 2 + 5, 6 / 8 * 100, (6 + 2 + 5 + 3 + 3 + 5 + 2 + 6) / 2, (10 * 1 + 8 * 2 + 2 * 3) / 25, 72 * 120 / 360, `o ${(200 - 160) / 160 * 100} %`, 'v stredu', (3 * 10 + 6) / 3,
+    [3, 5, 6, 8].flatMap(a => [3, 5, 6, 8].filter(b => b !== a).map(b => 10 * a + b)).filter(n => n > 50).length, 4 * 3 / 2, 8 * 7, [2, 3, 5, 6, 9, 10, 12, 15, 21, 24].filter(n => n % 3 === 0).length * 10, `>${[...'MATEMATIKA'].filter(c => c === 'A').length}<|>10<`, '>1<|>12<', (3 * 2) / (5 * 4) === .3 && '>3<|>10<', perms([...'MODS']).filter(p => 'MO'.includes(p[0])).length,
+    3 + 14 * 2, range(1, 8).reduce(([a, b]) => [b, a + b], [1, 1])[1], range(1, 120).join('').length, 9 - 1 - (9 - 2 - 4), 'Hugo', 'dolný ľavý, stred: prázdny', perms(['pes', 'mačka', 'rybičky']).filter(p => p[0] === 'rybičky' && p[1] !== 'mačka').map(p => ['Ivan', 'Jozef', 'Karol'][p.indexOf('mačka')]).join(), 'Každý športovec je plavec']
 };
 const strip = s => s.replace(/<svg.*?<\/svg>/gs, ' ').replace(/<[^>]+>/g, ' ');
 const num = s => parseFloat(strip(s).replace(/−/g, '-').replace(/(\d) (?=\d{3})/g, '$1').replace(',', '.'));
@@ -86,6 +95,17 @@ for (const l of LESSONS) {
 assert.equal(new Set(LESSONS.map(l => l.subj + l.id)).size, LESSONS.length);
 const none = Object.keys(QUESTIONS).filter(i => !cov.has(i)); assert(!none.length, 'bez návodu: ' + none);
 console.log('návodov', LESSONS.length, '| slov priemerne', Math.round(LESSONS.reduce((s, l) => s + len([l.sum, ...l.steps, l.ex, l.sol, l.trap].join(' ')), 0) / LESSONS.length));
+// Vzorové testy: rovnaká stavba ako skutočný test, žiadna úloha sa neopakuje
+for (const [k, S] of Object.entries(SUBJECTS)) {
+  const all = MODEL[k].flatMap(t => t.ids), own = new Set(S.tests.flatMap(t => t.questions.map(q => q.id)));
+  assert.equal(MODEL[k].length, 5); assert.equal(new Set(all).size, 150, k + ' opakovaná úloha vo vzorových testoch'); assert(all.every(i => QUESTIONS[i]?.subj === k && !own.has(i)));
+  for (const t of MODEL[k]) {
+    const Q = t.ids.map(i => QUESTIONS[i]), by = f => Q.filter(f).length; assert.equal(Q.length, 30, t.id); assert.equal(by(q => q.type === 'choice'), k === 'mat' ? 15 : 20, t.id);
+    if (k === 'mat') { assert(Q.slice(0, 15).every(q => q.type === 'number')); assert(by(q => q.fig) >= 14, t.id + ' obrázky'); for (const x of Object.keys(S.topics)) assert([3, 4].includes(by(q => q.topic === x)), t.id + x); }
+    else for (const [a, b, s] of [[0, 7, 'a'], [7, 14, 'b'], [14, 21, 'c'], [26, 28, 'd']]) assert(new Set(Q.slice(a, b).map(q => q.ctx)).size === 1 && Q[a].ctx.split('-')[1][0] === s, t.id + s);
+    console.log(t.id, 'nových', by(q => /^(mate|sjld)-/.test(q.id)), 's obrázkom', by(q => q.fig), 'A B C D =', [0, 1, 2, 3].map(a => by(q => q.type === 'choice' && q.answer === a)).join(' '));
+  }
+}
 // Náhodné testy
 for (const [k, S] of Object.entries(SUBJECTS)) {
   const seen = {}, used = new Set(); let firstRepeat = 0, figs = 0;

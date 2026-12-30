@@ -2,9 +2,9 @@
 
 Cvičné testy na Testovanie 9 (monitor) z matematiky a slovenského jazyka a literatúry. Web funguje bez prihlásenia, na mobile aj na počítači.
 
-- 6 testov po 30 úloh v štruktúre podľa špecifikácie T9 2027
-- náhodný test: 30 úloh zo všetkých 488, v matematike vždy aspoň 12 s obrázkom, prednosť majú tie, ktoré žiak ešte nerobil
-- vyhodnotenie na konci testu alebo po každej otázke, s vysvetlením
+- 10 vzorových a 6 ďalších testov po 30 úloh v štruktúre podľa špecifikácie T9 2027
+- náhodný test: 30 úloh zo všetkých 622, v matematike vždy aspoň 12 s obrázkom, prednosť majú tie, ktoré žiak ešte nerobil
+- pred každým testom sa volí vyhodnotenie (na konci alebo po každej otázke) a meranie času
 - učivo: 54 krátkych návodov, ako riešiť jednotlivé typy úloh, s precvičením
 - voliteľný časovač (90 a 70 minút), precvičovanie podľa tém, opakovanie chýb
 - papier na kreslenie a výpočty pri každej úlohe, pri matematike aj kalkulačka a prehľad vzorcov
@@ -26,7 +26,7 @@ Potom otvor http://localhost:8000. Otvorenie súboru `index.html` dvojklikom nef
 
 Úlohy sú v priečinku `data/`, jeden súbor na test. Nový test treba zaradiť do `data/index.js`.
 
-Súbory `data/matb.js`, `matc.js`, `matd.js` (úlohy s obrázkami), `sjlb.js` a `sjlc.js` sú banka: jej úlohy sa objavujú iba v náhodnom teste a pri precvičovaní tém. Stačí pridať úlohu na koniec zoznamu, náhodný test ju začne používať sám. Náhodný test skladá `js/compose.js`: matematika má z každej z 8 tém 3 alebo 4 úlohy, slovenčina 3 ukážky po 7 úloh, báseň s 2 úlohami a 7 samostatných úloh.
+Súbory `data/matb.js` až `mate.js` a `sjlb.js` až `sjld.js` sú banka: jej úlohy sa objavujú vo vzorových a náhodných testoch a pri precvičovaní tém. Vzorové testy sú zoznamy úloh z banky v `data/model.js`. Stačí pridať úlohu na koniec zoznamu, náhodný test ju začne používať sám. Náhodný test skladá `js/compose.js`: matematika má z každej z 8 tém 3 alebo 4 úlohy, slovenčina 3 ukážky po 7 úloh, báseň s 2 úlohami a 7 samostatných úloh.
 
 | Pole | Význam |
 |---|---|
@@ -47,4 +47,4 @@ node tests/verify.mjs
 
 Pri zmene matematickej úlohy uprav aj jej prepočet v `tests/verify.mjs`.
 
-Písma Montserrat a Open Sans sú v priečinku `fonts/` pod licenciou SIL OFL. Po zmene `css/style.css` alebo `js/app.js` zvýš v `index.html` číslo za `?v=`, aby prehliadače nepoužili starú verziu.
+Písma Montserrat a Open Sans sú v priečinku `fonts/` pod licenciou SIL OFL. Po zmene zvýš číslo za `?v=` v `index.html` aj v importoch na začiatku `js/app.js`, aby prehliadače nepoužili starú verziu.

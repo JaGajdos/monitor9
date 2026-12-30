@@ -1,8 +1,9 @@
-import { SUBJECTS, QUESTIONS, CONTEXTS } from '../data/index.js';
+import { SUBJECTS, QUESTIONS, CONTEXTS } from '../data/index.js?v=3';
 import { isCorrect, isNear, isEmpty, answerText } from './check.js';
 import { initTools, showTools, hideTools, resetTools } from './tools.js';
 import { compose, pick } from './compose.js';
-import { LESSONS } from '../data/learn.js';
+import { LESSONS } from '../data/learn.js?v=3';
+import { MODEL } from '../data/model.js?v=3';
 import { FORMULAS } from '../data/formulas.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
@@ -29,28 +30,22 @@ const page = (side, hero, main) => `<div class="page"><nav class="side" aria-lab
 const crumbs = (...c) => `<p class="crumbs"><a href="#/">Úvod</a>${c.map(([n, h]) => `<i>&gt;</i>${h ? `<a href="#/${h}">${n}</a>` : `<b>${n}</b>`}`).join('')}</p>`;
 
 /* ---------- úvod ---------- */
+const row = (a, k, i, n, best) => `<button data-a="${a}" data-s="${k}" data-i="${i}"><span><b>${n}</b><small>${best !== undefined ? `Najlepší výsledok ${best} z 30` : 'Zatiaľ nevypracovaný'}</small></span></button>`;
 function home() {
   stopTimer(); hideTools(); app.className = '';
   const best = store.get('best', {}), d = daysLeft();
-  app.innerHTML = page([['ucivo', 'Učivo'], ['nastavenie', 'Nastavenie'], ['mat', 'Matematika'], ['sjl', 'Slovenčina']].map(([k, n]) => sec(k, n)), `
+  app.innerHTML = page([['ucivo', 'Učivo'], ['mat', 'Matematika'], ['sjl', 'Slovenčina']].map(([k, n]) => sec(k, n)), `
   <p class="over">Školský rok 2026/2027</p><h1>Monitor 9</h1>
   <p>Cvičné testy v štýle Testovania 9. Vyber si test, vypracuj ho a pri každej úlohe si pozri vysvetlenie. Stačí ti mobil: papier na výpočty aj kalkulačku máš priamo v teste.</p>`, `
   ${d > 0 ? `<div class="date"><div><b>17.3.</b>2027 st</div><p><b>Testovanie 9 – matematika a slovenčina</b><br>${plural(d, 'Zostáva', 'Zostávajú', 'Zostáva')} ${d} ${plural(d, 'deň', 'dni', 'dní')}</p></div>` : ''}
   ${S && !S.done ? `<div class="card box row"><span class="lab">Rozpracované</span><div class="grow"><b>${S.title}</b><br><span class="muted">Zodpovedané ${answered()} z ${S.ids.length}</span></div><div class="row"><button data-a="cancel">Zrušiť</button><button class="primary" data-a="resume">Pokračovať</button></div></div>` : ''}
   <h2 id="s-ucivo">Učivo</h2>
   <div class="box rows"><span class="lab">Krátke návody</span>${Object.keys(SUBJECTS).map(k => `<button data-a="learn" data-s="${k}"><span><b>${k === 'mat' ? 'Matematika' : 'Slovenčina'}</b><small>${LESSONS.filter(l => l.subj === k).length} krátkych návodov, ako riešiť úlohy</small></span></button>`).join('')}</div>
-  <h2 id="s-nastavenie">Nastavenie</h2>
-  <div class="card box stack"><span class="lab" id="lm">Kedy vyhodnotiť odpovede</span>
-    <div role="radiogroup" aria-labelledby="lm">
-      <label class="opt"><input type="radio" name="mode" value="end" ${prefs.mode === 'end' ? 'checked' : ''}><span>Až na konci testu <span class="muted">– ako na skutočnom monitore</span></span></label>
-      <label class="opt"><input type="radio" name="mode" value="each" ${prefs.mode === 'each' ? 'checked' : ''}><span>Po každej otázke <span class="muted">– hneď uvidíš aj vysvetlenie</span></span></label>
-    </div>
-    <label class="opt sep"><input type="checkbox" id="timer" ${prefs.timer ? 'checked' : ''}><span>Merať čas <span class="muted">– po uplynutí limitu sa celý test sám ukončí</span></span></label>
-  </div>
   ${Object.entries(SUBJECTS).map(([k, s]) => `
   <h2 id="s-${k}">${s.name}</h2>
   <p class="muted">30 úloh, ${s.minutes} minút. ${s.info}.</p>
-  <div class="box rows"><span class="lab">Testy</span>${s.tests.map((t, i) => `<button data-a="test" data-s="${k}" data-i="${i}"><span><b>Test ${i + 1}</b><small>${best[t.id] !== undefined ? `Najlepší výsledok ${best[t.id]} z 30` : 'Zatiaľ nevypracovaný'}</small></span></button>`).join('')}<button data-a="random" data-s="${k}"><span><b>Náhodný test</b><small>${k === 'mat' ? '30 úloh rovnomerne zo všetkých tém' : '30 úloh v rovnakom zložení ako na monitore'}, prednostne nové</small></span></button></div>
+  <div class="box rows"><span class="lab">Testy</span>${MODEL[k].map((t, i) => row('model', k, i, `Vzorový test ${i + 1}`, best[t.id])).join('')}<button data-a="random" data-s="${k}"><span><b>Náhodný test</b><small>${k === 'mat' ? '30 úloh rovnomerne zo všetkých tém' : '30 úloh v rovnakom zložení ako na monitore'}, prednostne nové</small></span></button></div>
+  <details class="plus"><summary>Ďalšie testy (${s.tests.length})</summary><div class="box rows">${s.tests.map((t, i) => row('test', k, i, `Test ${i + 1}`, best[t.id])).join('')}</div></details>
   <details class="plus"><summary>Precvičiť jednu tému</summary><p class="muted">10 náhodných úloh, prednostne nové, bez časového limitu.</p>
   <div class="chips">${Object.entries(s.topics).map(([t, n]) => `<button data-a="topic" data-s="${k}" data-t="${t}">${n}</button>`).join('')}</div></details>`).join('')}
   <footer class="muted">
@@ -62,8 +57,20 @@ function home() {
 function cancel() {
   S = null; notes = {}; save(); store.set('notes', notes); resetTools(); dlg.close(); home();
 }
+// Okno pred každým testom: spôsob vyhodnotenia a meranie času. Naposledy zvolené možnosti sú predvyplnené.
+let next = null;
+function ask(o) {
+  next = o; const n = o.ids.length;
+  openDlg(`<h3>${o.title}</h3><p class="muted">${n} ${plural(n, 'úloha', 'úlohy', 'úloh')}${o.limit ? `, ${o.limit / 60} minút` : ', bez časového limitu'}</p>
+  <div role="radiogroup" aria-labelledby="lm"><p id="lm"><b>Kedy vyhodnotiť odpovede?</b></p>
+    <label class="opt"><input type="radio" name="mode" value="end" ${prefs.mode === 'end' ? 'checked' : ''}><span>Až na konci <span class="muted">– ako na skutočnom monitore</span></span></label>
+    <label class="opt"><input type="radio" name="mode" value="each" ${prefs.mode === 'each' ? 'checked' : ''}><span>Po každej otázke <span class="muted">– hneď uvidíš aj vysvetlenie</span></span></label>
+  </div>
+  ${o.limit ? `<label class="opt sep"><input type="checkbox" id="timer" ${prefs.timer ? 'checked' : ''}><span>Merať čas <span class="muted">– po uplynutí limitu sa test sám ukončí</span></span></label>` : ''}
+  ${S && !S.done && answered() ? `<p class="trap"><b>Pozor!</b> Máš rozpracované: ${S.title}. Keď začneš nový test, rozpracovaný sa zahodí.</p>` : ''}
+  <div class="nav"><button data-a="close">Späť</button><button class="primary" data-a="begin">Začať</button></div>`);
+}
 function start(o) {
-  if (S && !S.done && answered() && !confirm(`Máš rozpracované: ${S.title}. Začať nové a rozpracované zahodiť?`)) return;
   S = { ans: {}, flag: {}, chk: {}, i: 0, elapsed: 0, limit: 0, mode: prefs.mode, timed: false, done: false, ...o };
   notes = {}; store.set('notes', notes); resetTools();
   save(); go('test');
@@ -203,14 +210,16 @@ $('#nav').onclick = () => menu(false);
 addEventListener('hashchange', render);
 const act = {
   sec: d => $('#s-' + d.t).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }),
+  begin: () => { const o = next; dlg.close(); start({ ...o, mode: prefs.mode, timed: !!o.limit && prefs.timer }); },
   home: () => go(''), resume: () => go('test'), close: () => dlg.close(),
   cancel: () => openDlg(`<h3>Zrušiť rozpracovaný test?</h3><p>${S.title}: tvoje odpovede a poznámky sa vymažú a test sa nevyhodnotí.</p><div class="nav"><button data-a="close">Ponechať</button><button class="primary" data-a="drop">Zrušiť test</button></div>`), drop: cancel,
-  random: d => { const s = SUBJECTS[d.s]; start({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – náhodný test`, ids: compose(d.s, QUESTIONS, s.topics, store.get('seen', {})), timed: prefs.timer, limit: s.minutes * 60 }); },
-  test: d => { const s = SUBJECTS[d.s], t = s.tests[d.i]; start({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – test ${+d.i + 1}`, test: t.id, ids: t.questions.map(q => q.id), timed: prefs.timer, limit: s.minutes * 60 }); },
-  topic: d => { const s = SUBJECTS[d.s]; start({ title: s.topics[d.t], ids: pick(Object.values(QUESTIONS).filter(q => q.subj === d.s && q.topic === d.t), 10, store.get('seen', {})).map(q => q.id) }); },
+  random: d => { const s = SUBJECTS[d.s]; ask({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – náhodný test`, ids: compose(d.s, QUESTIONS, s.topics, store.get('seen', {})), limit: s.minutes * 60 }); },
+  model: d => { const t = MODEL[d.s][d.i]; ask({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – vzorový test ${+d.i + 1}`, test: t.id, ids: t.ids, limit: SUBJECTS[d.s].minutes * 60 }); },
+  test: d => { const s = SUBJECTS[d.s], t = s.tests[d.i]; ask({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – test ${+d.i + 1}`, test: t.id, ids: t.questions.map(q => q.id), limit: s.minutes * 60 }); },
+  topic: d => { const s = SUBJECTS[d.s]; ask({ title: s.topics[d.t], ids: pick(Object.values(QUESTIONS).filter(q => q.subj === d.s && q.topic === d.t), 10, store.get('seen', {})).map(q => q.id) }); },
   learn: d => go('ucivo/' + d.s), lesson: d => go(`ucivo/${d.s}/${d.l}`), result: () => go('vysledok'),
-  practice: d => { const l = LESSONS.find(x => x.subj === d.s && x.id === d.l); start({ title: l.title, ids: pick(l.ids.map(i => QUESTIONS[i]), 10, store.get('seen', {})).map(q => q.id), mode: 'each', lesson: `${d.s}/${d.l}` }); },
-  retry: () => { const ids = S.ids.filter(i => !isCorrect(QUESTIONS[i], S.ans[i])); start({ title: 'Opakovanie chýb', ids }); },
+  practice: d => { if (S && !S.done && answered() && !confirm(`Máš rozpracované: ${S.title}. Začať precvičovanie a rozpracované zahodiť?`)) return; const l = LESSONS.find(x => x.subj === d.s && x.id === d.l); start({ title: l.title, ids: pick(l.ids.map(i => QUESTIONS[i]), 10, store.get('seen', {})).map(q => q.id), mode: 'each', lesson: `${d.s}/${d.l}` }); },
+  retry: () => { const ids = S.ids.filter(i => !isCorrect(QUESTIONS[i], S.ans[i])); ask({ title: 'Opakovanie chýb', ids }); },
   pick: d => {
     const q = QUESTIONS[S.ids[S.i]]; S.ans[q.id] = +d.i; save();
     document.querySelectorAll('.ch').forEach((b, i) => { b.classList.toggle('sel', i === +d.i); b.setAttribute('aria-pressed', i === +d.i); });
