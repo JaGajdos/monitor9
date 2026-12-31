@@ -3,7 +3,7 @@
 Cvičné testy na Testovanie 9 (monitor) z matematiky a slovenského jazyka a literatúry. Web funguje bez prihlásenia, na mobile aj na počítači.
 
 - 10 vzorových testov po 30 úloh v štruktúre podľa špecifikácie T9 2027
-- náhodný test: 30 úloh zo všetkých 622, v matematike vždy aspoň 12 s obrázkom, prednosť majú tie, ktoré žiak ešte nerobil
+- náhodný test: 30 úloh zo všetkých 743, v matematike vždy aspoň 12 s obrázkom, prednosť majú tie, ktoré žiak ešte nerobil
 - pred každým testom sa volí vyhodnotenie (na konci alebo po každej otázke), meranie času a tréning s nápovedami
 - učivo: 54 krátkych návodov, ako riešiť jednotlivé typy úloh, s precvičením
 - voliteľný časovač (90 a 70 minút), precvičovanie podľa tém, opakovanie chýb

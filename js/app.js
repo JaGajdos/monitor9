@@ -1,11 +1,11 @@
-import { SUBJECTS, QUESTIONS, CONTEXTS } from '../data/index.js?v=4';
+import { SUBJECTS, QUESTIONS, CONTEXTS } from '../data/index.js?v=10';
 import { isCorrect, isNear, isEmpty, answerText } from './check.js';
 import { initTools, showTools, hideTools, resetTools } from './tools.js?v=8';
 import { compose, pick } from './compose.js';
-import { LESSONS } from '../data/learn.js?v=4';
+import { LESSONS } from '../data/learn.js?v=10';
 import { MODEL } from '../data/model.js?v=4';
-import HM from '../data/hints-mat.js?v=9';
-import HS from '../data/hints-sjl.js?v=9';
+import HM from '../data/hints-mat.js?v=10';
+import HS from '../data/hints-sjl.js?v=10';
 import * as rep from './report.js?v=7';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
