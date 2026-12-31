@@ -4,6 +4,8 @@ import { initTools, showTools, hideTools, resetTools } from './tools.js?v=8';
 import { compose, pick } from './compose.js';
 import { LESSONS } from '../data/learn.js?v=4';
 import { MODEL } from '../data/model.js?v=4';
+import HM from '../data/hints-mat.js?v=9';
+import HS from '../data/hints-sjl.js?v=9';
 import * as rep from './report.js?v=7';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
@@ -61,6 +63,7 @@ function cancel() {
 }
 // Okno pred každým testom: spôsob vyhodnotenia a meranie času. Naposledy zvolené možnosti sú predvyplnené.
 let next = null;
+const hintOf = id => { const [f, n] = id.split('-'); return (HM[f] ?? HS[f])[n - 1]; };
 function ask(o) {
   next = o; const n = o.ids.length;
   openDlg(`<h3>${o.title}</h3><p class="muted">${n} ${plural(n, 'úloha', 'úlohy', 'úloh')}${o.limit ? `, ${o.limit / 60} minút` : ', bez časového limitu'}</p>
@@ -69,6 +72,7 @@ function ask(o) {
     <label class="opt"><input type="radio" name="mode" value="each" ${prefs.mode === 'each' ? 'checked' : ''}><span>Po každej otázke <span class="muted">– hneď uvidíš aj vysvetlenie</span></span></label>
   </div>
   ${o.limit ? `<label class="opt sep"><input type="checkbox" id="timer" ${prefs.timer ? 'checked' : ''}><span>Merať čas <span class="muted">– po uplynutí limitu sa test sám ukončí</span></span></label>` : ''}
+  <label class="opt sep"><input type="checkbox" id="hints" ${prefs.hints ? 'checked' : ''}><span>Tréning s nápovedami <span class="muted">– pri každej úlohe si môžeš ukázať krátku nápovedu. Výsledok sa neráta medzi najlepšie.</span></span></label>
   ${S && !S.done && answered() ? `<p class="trap"><b>Pozor!</b> Máš rozpracované: ${S.title}. Keď začneš nový test, rozpracovaný sa zahodí.</p>` : ''}
   <div class="nav"><button data-a="close">Späť</button><button class="primary" data-a="begin">Začať</button></div>`);
 }
@@ -86,7 +90,7 @@ const modeName = () => S.mode === 'each' ? 'po každej otázke' : 'na konci';
 function spend() { if (cur && since && !S.chk[cur]) { S.sec ??= {}; S.sec[cur] = (S.sec[cur] ?? 0) + Math.min(900, (Date.now() - since) / 1000); } since = cur ? Date.now() : 0; }
 function reportTest() {
   const got = S.ids.filter(i => !isEmpty(S.ans[i]) && (S.done || S.mode === 'end' || S.chk[i]));
-  rep.push('t', S.sid, { t0: S.t0, t: Date.now(), title: S.title, mode: modeName(), n: S.ids.length, answered: got.length, ok: got.filter(i => isCorrect(QUESTIONS[i], S.ans[i])).length, sec: Math.round(Object.values(S.sec ?? {}).reduce((a, b) => a + b, 0)), done: S.done });
+  rep.push('t', S.sid, { t0: S.t0, t: Date.now(), title: S.title, mode: modeName() + (S.hints ? ` · nápovedy ${Object.keys(S.hint ?? {}).length}` : ''), n: S.ids.length, answered: got.length, ok: got.filter(i => isCorrect(QUESTIONS[i], S.ans[i])).length, sec: Math.round(Object.values(S.sec ?? {}).reduce((a, b) => a + b, 0)), done: S.done });
 }
 // Zavolá sa pri odchode z úlohy, po kontrole, na konci testu a pri skrytí stránky. Nezmenenú odpoveď neposiela znova.
 function report(bye = false) {
@@ -96,7 +100,7 @@ function report(bye = false) {
     const q = QUESTIONS[id], a = S.ans[id];
     if ((S.mode === 'each' && !S.chk[id] && !S.done) || (S.sent[id] ?? '') === String(a ?? '')) continue;
     any = true; S.sent[id] = String(a ?? '');
-    rep.push('q', `${S.sid}/${id}`, { t: Date.now(), title: S.title, mode: modeName(), subj: SUBJECTS[q.subj].name, topic: SUBJECTS[q.subj].topics[q.topic], no: S.ids.indexOf(id) + 1, id, q: plain(q.q).slice(0, 180), a: shown(q, a), c: q.type === 'choice' ? shown(q, q.answer) : answerText(q), ok: isCorrect(q, a), sec: Math.round(S.sec?.[id] ?? 0) });
+    rep.push('q', `${S.sid}/${id}`, { t: Date.now(), title: S.title, mode: modeName() + (hintUsed(id) ? ' · nápoveda' : ''), subj: SUBJECTS[q.subj].name, topic: SUBJECTS[q.subj].topics[q.topic], no: S.ids.indexOf(id) + 1, id, q: plain(q.q).slice(0, 180), a: shown(q, a), c: q.type === 'choice' ? shown(q, q.answer) : answerText(q), ok: isCorrect(q, a), sec: Math.round(S.sec?.[id] ?? 0) });
   }
   if (any || S.done) reportTest();
   if (any || !bye) save(); // pri skrytí bez novej odpovede neprepisuj test z inej karty
@@ -108,7 +112,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { rep
 const bugBtn = id => `<p class="bug"><button data-a="bug" data-q="${id}">Nahlásiť chybu v úlohe</button></p>`;
 function bugDlg(id) {
   const open = S.done || S.chk[id]; // dôvody o riešení sa ponúknu, až keď ho žiak vidí
-  const why = [...(open ? ['Správna odpoveď je zle', 'Moja odpoveď mala byť uznaná'] : []), 'Nejasné zadanie', 'Chyba v texte alebo obrázku', ...(open ? ['Nezrozumiteľné vysvetlenie'] : []), 'Niečo iné'];
+  const why = [...(open ? ['Správna odpoveď je zle', 'Moja odpoveď mala byť uznaná'] : []), 'Nejasné zadanie', 'Chyba v texte alebo obrázku', ...(open ? ['Nezrozumiteľné vysvetlenie'] : []), ...(hintUsed(id) ? ['Zlá nápoveda'] : []), 'Niečo iné'];
   openDlg(`<h3>Čo je v úlohe zle?</h3><div role="radiogroup" aria-label="Čo je v úlohe zle">${why.map(w => `<label class="opt"><input type="radio" name="why" value="${w}"><span>${w}</span></label>`).join('')}</div>
   <label class="note">Poznámka (nepovinná)<textarea id="bugnote" rows="3" maxlength="500"></textarea></label>
   <p id="bugmsg" role="status"></p><div class="nav"><button data-a="close">Zrušiť</button><button class="primary" data-a="sendbug" data-q="${id}">Odoslať</button></div>`);
@@ -120,6 +124,19 @@ function sendBug(id) {
   rep.push('e', 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { t: Date.now(), id, subj: SUBJECTS[q.subj].name, topic: SUBJECTS[q.subj].topics[q.topic], q: plain(q.q).slice(0, 180), why, note, a: shown(q, a), c: q.type === 'choice' ? shown(q, q.answer) : answerText(q), title: S.title });
   rep.flush();
   dlg.innerHTML = '<h3>Ďakujeme, chyba je nahlásená</h3><div class="nav"><button class="primary" data-a="close">Zavrieť</button></div>';
+}
+
+/* ---------- nápovedy (iba v tréningu) ---------- */
+// S.hint[id]: 1 = zobrazená, 0 = použitá a skrytá
+const bulb = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8.5 14.5a6 6 0 117 0c-.6.5-1 1.2-1 2V18h-5v-1.5c0-.8-.4-1.5-1-2z"/></svg>';
+const hintUsed = id => id in (S.hint ?? {});
+const hintText = id => S.hints && S.hint?.[id] ? `<p class="tipbox"><b>Nápoveda:</b> ${esc(hintOf(id))}</p>` : '';
+const hintBtn = id => `<button class="bulb" data-a="hint" aria-expanded="${!!S.hint?.[id]}">${bulb}Nápoveda</button>`;
+function toggleHint() {
+  const id = S.ids[S.i]; (S.hint ??= {})[id] = S.hint[id] ? 0 : 1; save();
+  $('#hint').innerHTML = hintText(id); document.querySelectorAll('[data-a=hint]').forEach(b => b.setAttribute('aria-expanded', !!S.hint[id]));
+  const t = $('#tools .task'); t.querySelector('.tipbox')?.remove(); t.insertAdjacentHTML('beforeend', hintText(id));
+  if (S.hint[id] && !t.hidden) t.scrollTop = t.scrollHeight;
 }
 
 /* ---------- test ---------- */
@@ -156,8 +173,9 @@ function test() {
   <div class="split ${c ? 'has' : ''}">
     ${c ? `<details class="card ctx" open><summary>${c.title}</summary><div class="body" tabindex="0">${c.html}</div></details>` : ''}
     <section class="card">
-      <div class="qn"><span>Úloha ${String(S.i + 1).padStart(2, '0')}</span><span class="row"><button data-a="flag" aria-pressed="${!!S.flag[q.id]}">⚑ Vrátiť sa</button></span></div>
+      <div class="qn"><span>Úloha ${String(S.i + 1).padStart(2, '0')}</span><span class="row">${S.hints && !locked ? hintBtn(q.id) : ''}<button data-a="flag" aria-pressed="${!!S.flag[q.id]}">⚑ Vrátiť sa</button></span></div>
       <div class="q">${q.q}</div>
+      <div id="hint" role="status">${locked ? '' : hintText(q.id)}</div>
       ${input(q, locked)}
       <div id="sol">${locked ? solution(q) : ''}</div>
       ${S.mode === 'each' && !locked ? `<p><button class="primary" id="chk" data-a="check" ${isEmpty(S.ans[q.id]) ? 'disabled' : ''}>Skontrolovať</button></p>` : ''}
@@ -166,7 +184,7 @@ function test() {
     </section>
   </div>`;
   const noFig = h => h.replace(/<svg.*?<\/svg>/gs, '');
-  showTools(q, (q.q + (c?.html ?? '')).match(/<svg.*?<\/svg>/s)?.[0], (c ? noFig(c.html) : '') + noFig(q.q) + (q.type === 'choice' && !/<svg/.test(q.options.join('')) ? `<p class="muted">${q.options.map((x, i) => `<b>${'ABCD'[i]}</b> ${x}`).join(' &nbsp; ')}</p>` : ''));
+  showTools(q, (q.q + (c?.html ?? '')).match(/<svg.*?<\/svg>/s)?.[0], (c ? noFig(c.html) : '') + noFig(q.q) + (q.type === 'choice' && !/<svg/.test(q.options.join('')) ? `<p class="muted">${q.options.map((x, i) => `<b>${'ABCD'[i]}</b> ${x}`).join(' &nbsp; ')}</p>` : '') + (S.hints && !locked ? hintBtn(q.id) + hintText(q.id) : ''));
   startTimer();
 }
 function move(i) {
@@ -192,7 +210,7 @@ const listHtml = () => `<h3>Prehľad úloh</h3><div class="grid">${S.ids.map((id
 function finish() {
   stopTimer(); S.done = true; report(); cur = null; since = 0;
   const ok = S.ids.filter(i => isCorrect(QUESTIONS[i], S.ans[i])).length;
-  if (S.test) { const b = store.get('best', {}); b[S.test] = Math.max(b[S.test] ?? 0, ok); store.set('best', b); }
+  if (S.test && !S.hints) { const b = store.get('best', {}); b[S.test] = Math.max(b[S.test] ?? 0, ok); store.set('best', b); }
   // Koľkokrát žiak úlohu zodpovedal – náhodný výber uprednostní nové úlohy
   const seen = store.get('seen', {}); for (const i of S.ids) if (!isEmpty(S.ans[i])) seen[i] = (seen[i] ?? 0) + 1; store.set('seen', seen);
   save(); go('vysledok');
@@ -248,6 +266,7 @@ function result() {
   const many = Object.keys(T).length > 1;
   app.innerHTML = page([sec('skore', 'Výsledok'), many ? sec('temy', 'Podľa tém') : '', sec('riesenia', 'Riešenia')], `${crumbs(['Výsledok'])}<p class="over">Výsledok</p><h1>${S.title}</h1>`, `
   <div class="card tone" id="s-skore"><div class="score">${good.length} z ${n}</div><p>Úspešnosť ${pct(good.length, n)} %${S.timed ? ` · čas ${mmss(S.elapsed)}` : ''}</p>
+  ${S.hints ? `<p>Tréning s nápovedami, použité: <b>${Object.keys(S.hint ?? {}).length}</b></p>` : ''}
   ${S.test ? '<p class="muted">NIVaM zostavuje testy tak, aby priemerná úspešnosť bola 50 – 60 %.</p>' : ''}
   <div class="row">${good.length < n ? '<button class="primary" data-a="retry">Zopakovať chybné</button>' : ''}${S.lesson ? `<button data-a="lesson" data-s="${S.lesson.split('/')[0]}" data-l="${S.lesson.split('/')[1]}">Späť na návod</button>` : ''}<button data-a="home">Späť na výber</button></div></div>
   ${many ? `<h2 id="s-temy">Úspešnosť podľa tém</h2><div class="card">${Object.values(T).sort((a, b) => a.ok / a.n - b.ok / b.n).map(t => `<div class="meter"><span>${t.name}</span><span>${t.ok} z ${t.n}</span><div><i style="width:${pct(t.ok, t.n)}%"></i></div></div>`).join('')}</div>` : ''}
@@ -281,16 +300,17 @@ addEventListener('hashchange', render);
 const act = {
   tab: d => { prefs.tab = d.t; store.set('prefs', prefs); const y = scrollY; home(); scrollTo(0, y); $('#t-' + d.t).focus({ preventScroll: true }); },
   sec: d => $('#s-' + d.t).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }),
-  begin: () => { const o = next; dlg.close(); start({ ...o, mode: prefs.mode, timed: !!o.limit && prefs.timer }); },
+  begin: () => { const o = next; dlg.close(); start({ ...o, mode: prefs.mode, timed: !!o.limit && prefs.timer, hints: !!prefs.hints }); },
   home: () => go(''), resume: () => go('test'), close: () => dlg.close(),
   cancel: () => openDlg(`<h3>Zrušiť rozpracovaný test?</h3><p>${S.title}: tvoje odpovede a poznámky sa vymažú a test sa nevyhodnotí.</p><div class="nav"><button data-a="close">Ponechať</button><button class="primary" data-a="drop">Zrušiť test</button></div>`), drop: cancel,
   random: d => { const s = SUBJECTS[d.s]; ask({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – náhodný test`, ids: compose(d.s, QUESTIONS, s.topics, store.get('seen', {})), limit: s.minutes * 60 }); },
   model: d => { const t = MODEL[d.s][d.i]; ask({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – vzorový test ${+d.i + 1}`, test: t.id, ids: t.ids, limit: SUBJECTS[d.s].minutes * 60 }); },
   topic: d => { const s = SUBJECTS[d.s]; ask({ title: s.topics[d.t], ids: pick(Object.values(QUESTIONS).filter(q => q.subj === d.s && q.topic === d.t), 10, store.get('seen', {})).map(q => q.id) }); },
   nick: saveNick,
+  hint: toggleHint,
   bug: d => bugDlg(d.q), sendbug: d => sendBug(d.q),
   learn: d => go('ucivo/' + d.s), lesson: d => go(`ucivo/${d.s}/${d.l}`), result: () => go('vysledok'),
-  practice: d => { if (S && !S.done && answered() && !confirm(`Máš rozpracované: ${S.title}. Začať precvičovanie a rozpracované zahodiť?`)) return; const l = LESSONS.find(x => x.subj === d.s && x.id === d.l); start({ title: l.title, ids: pick(l.ids.map(i => QUESTIONS[i]), 10, store.get('seen', {})).map(q => q.id), mode: 'each', lesson: `${d.s}/${d.l}` }); },
+  practice: d => { if (S && !S.done && answered() && !confirm(`Máš rozpracované: ${S.title}. Začať precvičovanie a rozpracované zahodiť?`)) return; const l = LESSONS.find(x => x.subj === d.s && x.id === d.l); start({ title: l.title, ids: pick(l.ids.map(i => QUESTIONS[i]), 10, store.get('seen', {})).map(q => q.id), mode: 'each', hints: true, lesson: `${d.s}/${d.l}` }); },
   retry: () => { const ids = S.ids.filter(i => !isCorrect(QUESTIONS[i], S.ans[i])); ask({ title: 'Opakovanie chýb', ids }); },
   pick: d => {
     const q = QUESTIONS[S.ids[S.i]]; S.ans[q.id] = +d.i; save();
@@ -315,6 +335,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('change', e => {
   if (e.target.name === 'mode') prefs.mode = e.target.value;
   else if (e.target.id === 'timer') prefs.timer = e.target.checked;
+  else if (e.target.id === 'hints') prefs.hints = e.target.checked;
   else if (e.target.id === 'only') return document.querySelectorAll('.res').forEach(r => { r.hidden = e.target.checked && r.dataset.ok === 'true'; });
   else return;
   store.set('prefs', prefs);

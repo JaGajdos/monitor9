@@ -289,3 +289,10 @@ dialog .trap{margin:14px 0 0}
 .note{display:block;margin-top:12px}
 .note textarea{display:block;width:100%;margin-top:4px;font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--muted);border-radius:3px;padding:10px 12px;resize:vertical}
 #bugmsg:empty{display:none}
+.bulb{display:inline-flex;align-items:center;gap:6px}
+.bulb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bulb[aria-expanded=true]{background:var(--flagbg);color:var(--flag);border-color:var(--flag)}
+.tipbox{margin:0 0 14px;padding:10px 14px;border-left:4px solid var(--flag);background:var(--flagbg);border-radius:3px}
+.task .tipbox{margin:6px 0 0;padding:4px 10px}
+.task .bulb{padding:4px 10px;min-height:36px;font-size:.88rem}
+@media(max-width:360px){.qn .row{gap:5px;flex-wrap:nowrap}.qn button{white-space:nowrap}.qn button{padding:6px 8px;font-size:.82rem}}

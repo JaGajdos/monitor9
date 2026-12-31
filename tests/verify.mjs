@@ -122,4 +122,14 @@ for (const [k, S] of Object.entries(SUBJECTS)) {
   assert(Object.values(QUESTIONS).filter(q => q.subj === k).every(q => used.has(q.id)), k + ': každá úloha sa niekedy vyberie');
   console.log(k, 'prvé opakovanie úlohy v náhodnom teste č.', firstRepeat, k === 'mat' ? '| s obrázkom priemerne ' + figs / 400 : '');
 }
+// Nápovedy: každá úloha má jednu, krátku a bez správnej odpovede
+{
+  const H = { ...(await import('../data/hints-mat.js')).default, ...(await import('../data/hints-sjl.js')).default }, count = {}, plain = h => String(h).replace(/<svg.*?<\/svg>/gs, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  for (const q of Object.values(QUESTIONS)) {
+    const [f, i] = q.id.split('-'), h = H[f]?.[i - 1]; count[f] = (count[f] ?? 0) + 1; assert(h && h.length <= 125, 'nápoveda ' + q.id);
+    const right = q.type === 'choice' ? [q.options[q.answer]] : q.words ?? (Array.isArray(q.answer) ? q.answer : [String(q.answer).replace('.', ',')]);
+    for (const a of right.map(plain).filter(Boolean)) assert(!new RegExp('(?<![\\p{L}\\d,])' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\d]|,\\d)', 'u').test(h.toLowerCase()), 'nápoveda prezrádza odpoveď ' + q.id);
+  }
+  for (const f in H) assert.equal(H[f].length, count[f], 'počet nápovedí ' + f);
+}
 console.log('OK,', n, 'úloh');

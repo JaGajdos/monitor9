@@ -4,7 +4,7 @@ Cvičné testy na Testovanie 9 (monitor) z matematiky a slovenského jazyka a li
 
 - 10 vzorových testov po 30 úloh v štruktúre podľa špecifikácie T9 2027
 - náhodný test: 30 úloh zo všetkých 622, v matematike vždy aspoň 12 s obrázkom, prednosť majú tie, ktoré žiak ešte nerobil
-- pred každým testom sa volí vyhodnotenie (na konci alebo po každej otázke) a meranie času
+- pred každým testom sa volí vyhodnotenie (na konci alebo po každej otázke), meranie času a tréning s nápovedami
 - učivo: 54 krátkych návodov, ako riešiť jednotlivé typy úloh, s precvičením
 - voliteľný časovač (90 a 70 minút), precvičovanie podľa tém, opakovanie chýb
 - pracovná plocha pri každej úlohe: papier na kreslenie aj písanie na klávesnici, pri matematike s kalkulačkou a vzorcami, ktoré sa dajú preniesť na papier
@@ -38,6 +38,8 @@ Všetky súbory `data/mat*.js` a `sjl*.js` tvoria banku: jej úlohy sa objavujú
 | `explain`, `why` | vysvetlenie riešenia a dôvod, prečo ostatné možnosti neplatia |
 
 Návody sú v `data/learn.js`. Každá nová úloha musí byť priradená aspoň k jednému z nich, kontrola na to upozorní.
+
+Každá úloha má krátku nápovedu v `data/hints-mat.js` alebo `data/hints-sjl.js`, v rovnakom poradí ako úlohy v súbore. Nápoveda naznačí postup, neprezradí odpoveď. Kontrola stráži, že nijaká nechýba.
 
 Po každej úprave spusti kontrolu. Overí štruktúru testov a prepočíta výsledky z matematiky:
 
