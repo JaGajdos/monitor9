@@ -1,11 +1,10 @@
 import { SUBJECTS, QUESTIONS, CONTEXTS } from '../data/index.js?v=4';
 import { isCorrect, isNear, isEmpty, answerText } from './check.js';
-import { initTools, showTools, hideTools, resetTools } from './tools.js';
+import { initTools, showTools, hideTools, resetTools } from './tools.js?v=8';
 import { compose, pick } from './compose.js';
 import { LESSONS } from '../data/learn.js?v=4';
 import { MODEL } from '../data/model.js?v=4';
 import * as rep from './report.js?v=7';
-import { FORMULAS } from '../data/formulas.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -166,7 +165,8 @@ function test() {
       ${bugBtn(q.id)}
     </section>
   </div>`;
-  showTools(q, (q.q + (c?.html ?? '')).match(/<svg.*?<\/svg>/s)?.[0]);
+  const noFig = h => h.replace(/<svg.*?<\/svg>/gs, '');
+  showTools(q, (q.q + (c?.html ?? '')).match(/<svg.*?<\/svg>/s)?.[0], (c ? noFig(c.html) : '') + noFig(q.q) + (q.type === 'choice' && !/<svg/.test(q.options.join('')) ? `<p class="muted">${q.options.map((x, i) => `<b>${'ABCD'[i]}</b> ${x}`).join(' &nbsp; ')}</p>` : ''));
   startTimer();
 }
 function move(i) {
@@ -302,7 +302,6 @@ const act = {
   prev: () => move(S.i - 1), next: () => move(S.i + 1), jump: d => { dlg.close(); move(+d.i); },
   flag: (d, b) => { const id = S.ids[S.i]; S.flag[id] = !S.flag[id]; save(); b.setAttribute('aria-pressed', S.flag[id]); },
   list: () => openDlg(listHtml()),
-  formulas: () => openDlg(FORMULAS + '<div class="nav"><button class="primary" data-a="close">Zavrieť</button></div>'),
   finish: () => { const m = S.ids.length - answered(); dlg.close(); openDlg(`<h3>Ukončiť test?</h3><p>${m ? `Bez odpovede ${plural(m, 'zostáva', 'zostávajú', 'zostáva')} ${m} ${plural(m, 'úloha', 'úlohy', 'úloh')}.` : 'Všetky úlohy máš zodpovedané.'} Po ukončení uvidíš výsledok a riešenia.</p><div class="nav"><button data-a="close">Pokračovať v teste</button><button class="primary" data-a="done">Ukončiť</button></div>`); },
   done: () => { dlg.close(); finish(); }
 };

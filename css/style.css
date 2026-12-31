@@ -128,30 +128,61 @@ footer{margin-top:36px;padding-top:14px;border-top:1px solid var(--line)}
 #app.run{padding-bottom:calc(var(--dock,64px) + 20px)}
 #tools{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(10,15,25,.12);padding-bottom:env(safe-area-inset-bottom)}
 #tools[hidden],#tools [hidden]{display:none}
-#tools .dock,#tools .panel{max-width:760px;margin:0 auto;padding:8px 12px}
+#tools .dock,#tools .panel{max-width:760px;width:100%;margin:0 auto;padding:8px 12px}
 #tools .panel{padding-bottom:0}
 .dock{display:flex;gap:8px}
 .dock button{flex:1;padding:6px 8px;min-height:46px;white-space:nowrap}
 .dock [aria-expanded=true],.tb [aria-pressed=true]{background:var(--soft);border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
-.tb{display:flex;gap:5px;margin-bottom:6px}
-.tb button{padding:4px 9px;min-height:42px;min-width:38px;font-size:.88rem}
+.tb,.sym{display:flex;gap:5px;margin-bottom:6px}
+.tb button{flex:1;min-width:0;min-height:46px;padding:3px 0;font-size:.72rem;line-height:1.2}
+.tb span{display:block}
+#tools button svg{display:block;width:20px;height:20px;margin:0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sym button{flex:1;min-width:0;padding:0;min-height:46px;font-size:1.15rem;touch-action:manipulation}
+.sym .primary{flex:2.4;font-size:.9rem}
+.task{max-height:18vh;overflow-y:auto;overscroll-behavior:contain;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:.95rem;line-height:1.4}
+.task p{margin:0 0 .3em}
+.work{display:flex;flex-direction:column;gap:8px}
+.paper{position:relative;flex:1;min-width:0;min-height:0}
 .sheet{position:relative;height:38vh;min-height:170px;overflow-y:auto;overflow-x:hidden;border:1px solid var(--line);border-radius:3px;overscroll-behavior:contain;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
   background:linear-gradient(var(--line) 1px,transparent 1px) 0 0/22px 22px local,linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/22px 22px local,var(--card)}
-#tools.big .sheet{height:calc(100vh - 150px);height:calc(100dvh - 150px)}
+#tools.full{height:var(--vv,100vh);display:flex;flex-direction:column}
+@supports(height:100dvh){#tools.full{height:var(--vv,100dvh)}}
+.full .panel{flex:1;min-height:0;display:flex;flex-direction:column}
+.full .work{flex:1;min-height:0}
+.full .sheet{height:100%;min-height:0}
+.typing .dock,.typing .task,.typing .calc,.typing .vz{display:none!important}
 .sheet canvas{position:relative;display:block;width:100%;color:var(--ink)}
 .sheet .bg{position:absolute;left:0;top:0;pointer-events:none}
 .sheet .bg .fig{margin:8px;max-width:none}
-.calc{max-width:420px;margin:0 auto}
-.disp{border:1px solid var(--line);border-radius:3px;padding:4px 12px;text-align:right;background:var(--bg)}
-.disp small{display:block;min-height:1.4em;color:var(--muted);white-space:nowrap;overflow:hidden}
-.disp output{display:block;font-size:1.5rem;line-height:1.4;white-space:nowrap;overflow-x:auto;overflow-y:hidden;font-variant-numeric:tabular-nums}
-.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:6px 0}
+.txt{position:absolute;left:0;top:0;width:100%;height:0}
+.txt .t,.txt textarea{position:absolute;margin:0;padding:0 3px;font:600 17px/22px "Open Sans",system-ui,sans-serif;color:var(--link);white-space:pre-wrap;overflow-wrap:anywhere}
+.txt .t{pointer-events:none;border-radius:3px}
+[data-tool=text] .t,[data-tool=hand] .t{pointer-events:auto;touch-action:none;cursor:move;outline:1px dashed var(--muted)}
+.txt .hot{animation:hot 1.6s}
+@keyframes hot{0%,60%{background:var(--flagbg)}}
+.txt textarea{border:0;outline:2px solid var(--fill);background:var(--card);resize:none;overflow:hidden;min-height:22px;user-select:text;-webkit-user-select:text}
+.tip{position:absolute;left:0;right:0;bottom:10px;margin:0;text-align:center;color:var(--muted);font-size:.9rem;pointer-events:none}
+.toast{position:absolute;left:50%;bottom:10px;width:max-content;transform:translateX(-50%);margin:0;max-width:92%;padding:8px 14px;border-radius:3px;background:var(--ink);color:var(--card);font-size:.9rem;pointer-events:none;z-index:2}
+.toast:empty{display:none}
+.disp{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:3px;padding:2px 12px;background:var(--bg)}
+.disp small{flex:1 1 40%;min-width:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.disp output{flex:0 1 auto;max-width:75%;font-size:1.45rem;line-height:1.5;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;font-variant-numeric:tabular-nums}
+.keys{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:6px 0}
 .keys button{padding:0;min-height:42px;font-size:1.1rem;background:var(--soft);touch-action:manipulation}
 .keys .dg{background:var(--card);font-weight:600}
-.keys .eq{grid-row:span 2;background:var(--brand);color:var(--brand-ink)}
-.calc .ins{width:100%;min-height:42px;padding:4px}
-@media(max-height:700px){.keys button{min-height:35px}.calc .ins{min-height:38px}.disp output{font-size:1.25rem}#tools .dock{padding:6px 12px}}
-@media(max-width:350px){.tb{gap:4px}.tb button{font-size:.78rem;padding:4px 5px;min-width:32px}.dock{gap:5px}.dock button{font-size:.88rem;padding:4px}}
+.keys .eq{grid-column:span 2;background:var(--brand);color:var(--brand-ink)}
+.two{display:flex;gap:8px}
+.two button{flex:1;min-height:42px;padding:4px}
+.vz{height:32vh;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:3px;padding:0 10px}
+.vz h4{margin:10px 0 2px;font:700 .85rem/1.4 var(--hf);color:var(--head)}
+.vr{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)}
+.vr>span{flex:1;min-width:0}
+.vr small{display:block;color:var(--muted);font-size:.8rem;line-height:1.3}
+.vr button{flex:none;min-width:44px;min-height:44px;padding:0 8px;font-size:.88rem}
+@media(min-width:600px){#tools.duo .panel,#tools.duo .dock{max-width:1000px}.duo .work{flex-direction:row}.calc,.vz{flex:0 0 320px}.duo:not(.full) .sheet{height:max(38vh,280px)}.vz{height:auto;max-height:max(38vh,280px)}.full .vz{max-height:none}.full .calc{overflow-y:auto}}
+@media(max-height:700px){.keys button{min-height:35px}.two button{min-height:38px}.disp output{font-size:1.25rem}#tools .dock{padding:6px 12px}.task{max-height:15vh}.tb button{min-height:42px}}
+@media(max-height:420px){#tools .panel{padding-top:4px}.tb span{display:none}.tb button,.sym button{min-height:34px}.task{max-height:40px;margin-bottom:4px;padding-bottom:0}.tb,.sym{margin-bottom:4px}.keys{gap:3px;margin:4px 0}.keys button{min-height:29px}.disp output{font-size:1.05rem}.two button{min-height:34px;padding:2px}#tools .dock{padding:4px 12px}.dock button{min-height:38px}}
+@media(max-width:350px){.tb,.sym{gap:3px}.tb button{font-size:.66rem}.dock{gap:5px}.dock button{font-size:.88rem;padding:4px}}
 
 /* ucivo */
 .lesson .card{margin:0 0 26px}

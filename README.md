@@ -7,7 +7,7 @@ Cvičné testy na Testovanie 9 (monitor) z matematiky a slovenského jazyka a li
 - pred každým testom sa volí vyhodnotenie (na konci alebo po každej otázke) a meranie času
 - učivo: 54 krátkych návodov, ako riešiť jednotlivé typy úloh, s precvičením
 - voliteľný časovač (90 a 70 minút), precvičovanie podľa tém, opakovanie chýb
-- papier na kreslenie a výpočty pri každej úlohe, pri matematike aj kalkulačka a prehľad vzorcov
+- pracovná plocha pri každej úlohe: papier na kreslenie aj písanie na klávesnici, pri matematike s kalkulačkou a vzorcami, ktoré sa dajú preniesť na papier
 - povinná prezývka, výsledky a nahlásené chyby sa zbierajú do Google tabuľky autora, poznámky ostávajú v prehliadači žiaka
 
 Úlohy sú pôvodné. Projekt nie je oficiálnym webom NIVaM. Oficiálne testy sú na [stránke NIVaM](https://www2.nucem.sk/sk/merania/narodne-merania/testovanie-9).
