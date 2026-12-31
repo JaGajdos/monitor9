@@ -4,7 +4,7 @@ import { initTools, showTools, hideTools, resetTools } from './tools.js';
 import { compose, pick } from './compose.js';
 import { LESSONS } from '../data/learn.js?v=4';
 import { MODEL } from '../data/model.js?v=4';
-import * as rep from './report.js?v=6';
+import * as rep from './report.js?v=7';
 import { FORMULAS } from '../data/formulas.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
@@ -52,7 +52,7 @@ function home() {
   <section id="panel" role="tabpanel" aria-labelledby="t-${tab}">${tab === 'ucivo' ? learnTab() : testsTab(tab, best)}</section>
   <footer class="muted">
     <p>Úlohy sú pôvodné a cvičné. Stránka nie je oficiálnym webom NIVaM ani Testovania 9. Oficiálne testy z minulých rokov nájdeš na <a href="https://www2.nucem.sk/sk/merania/narodne-merania/testovanie-9">stránke NIVaM</a>.</p>
-    ${rep.conf() ? `<p>Odpovede z tohto zariadenia sa posielajú do tabuľky pod prezývkou <b>${esc(rep.conf().nick)}</b>. <a href="#/zber">Zmeniť alebo vypnúť</a></p>` : '<p>Stránka nevyžaduje prihlásenie. Tvoje odpovede a poznámky ostávajú iba v tomto prehliadači.</p><p><a href="#/zber">Pre rodičov: posielanie výsledkov do tabuľky</a></p>'}
+    <p>Cvičíš ako <b>${esc(rep.user().nick)}</b>. <a href="#/prezyvka">Zmeniť prezývku</a></p><p>Odpovede, výsledky a nahlásené chyby sa posielajú autorovi stránky. <a href="#/prezyvka">Čo sa posiela</a></p>
   </footer>`);
 }
 
@@ -79,7 +79,7 @@ function start(o) {
   save(); go('test');
 }
 
-/* ---------- posielanie výsledkov (iba ak je na zariadení zapnuté) ---------- */
+/* ---------- posielanie výsledkov ---------- */
 let cur = null, since = 0; // otvorená úloha a čas, odkedy sa na nej pracuje
 const plain = h => String(h).replace(/<svg.*?<\/svg>/gs, ' [obrázok] ').replace(/<i>([^<]*)<\/i><i>([^<]*)<\/i>/g, ' $1/$2 ').replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 const shown = (q, a) => isEmpty(a) ? '' : q.type === 'choice' ? `${'ABCD'[a]}: ${plain(q.options[a])}` : String(a);
@@ -93,13 +93,13 @@ function reportTest() {
 function report(bye = false) {
   if (!cur || !S) return; spend(); S.sent ??= {};
   let any = false;
-  if (rep.conf()) for (const id of S.done ? S.ids : [cur]) {
+  for (const id of S.done ? S.ids : [cur]) {
     const q = QUESTIONS[id], a = S.ans[id];
     if ((S.mode === 'each' && !S.chk[id] && !S.done) || (S.sent[id] ?? '') === String(a ?? '')) continue;
     any = true; S.sent[id] = String(a ?? '');
     rep.push('q', `${S.sid}/${id}`, { t: Date.now(), title: S.title, mode: modeName(), subj: SUBJECTS[q.subj].name, topic: SUBJECTS[q.subj].topics[q.topic], no: S.ids.indexOf(id) + 1, id, q: plain(q.q).slice(0, 180), a: shown(q, a), c: q.type === 'choice' ? shown(q, q.answer) : answerText(q), ok: isCorrect(q, a), sec: Math.round(S.sec?.[id] ?? 0) });
   }
-  if (any || (S.done && rep.conf())) reportTest();
+  if (any || S.done) reportTest();
   if (any || !bye) save(); // pri skrytí bez novej odpovede neprepisuj test z inej karty
   rep.flush(bye);
 }
@@ -108,26 +108,19 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { rep
 /* ---------- nahlásenie chyby v úlohe ---------- */
 const bugBtn = id => `<p class="bug"><button data-a="bug" data-q="${id}">Nahlásiť chybu v úlohe</button></p>`;
 function bugDlg(id) {
-  const open = S.done || S.chk[id], c = rep.conf(); // dôvody o riešení sa ponúknu, až keď ho žiak vidí
+  const open = S.done || S.chk[id]; // dôvody o riešení sa ponúknu, až keď ho žiak vidí
   const why = [...(open ? ['Správna odpoveď je zle', 'Moja odpoveď mala byť uznaná'] : []), 'Nejasné zadanie', 'Chyba v texte alebo obrázku', ...(open ? ['Nezrozumiteľné vysvetlenie'] : []), 'Niečo iné'];
   openDlg(`<h3>Čo je v úlohe zle?</h3><div role="radiogroup" aria-label="Čo je v úlohe zle">${why.map(w => `<label class="opt"><input type="radio" name="why" value="${w}"><span>${w}</span></label>`).join('')}</div>
   <label class="note">Poznámka (nepovinná)<textarea id="bugnote" rows="3" maxlength="500"></textarea></label>
-  ${c ? '' : '<p class="muted">Otvorí sa GitHub s pripraveným textom. Treba tam mať účet a nahlásenie bude verejné, preto nepíš svoje meno.</p>'}
-  <p id="bugmsg" role="status"></p><div class="nav"><button data-a="close">Zrušiť</button><button class="primary" data-a="sendbug" data-q="${id}">${c ? 'Odoslať' : 'Pokračovať na GitHub'}</button></div>`);
+  <p id="bugmsg" role="status"></p><div class="nav"><button data-a="close">Zrušiť</button><button class="primary" data-a="sendbug" data-q="${id}">Odoslať</button></div>`);
 }
 function sendBug(id) {
   const why = $('input[name=why]:checked')?.value, note = $('#bugnote').value.trim(), q = QUESTIONS[id], a = S.ans[id];
   if (!why) { $('#bugmsg').textContent = 'Vyber, čo je zle.'; return; }
-  if (!why.startsWith('Niečo') || note) {
-    if (rep.conf()) {
-      rep.push('e', 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { t: Date.now(), id, subj: SUBJECTS[q.subj].name, topic: SUBJECTS[q.subj].topics[q.topic], q: plain(q.q).slice(0, 180), why, note, a: shown(q, a), c: q.type === 'choice' ? shown(q, q.answer) : answerText(q), title: S.title });
-      rep.flush();
-    } else {
-      const body = `Úloha: ${id}\nZadanie: ${plain(q.q).slice(0, 180)}\nČo je zle: ${why}\nOdpoveď žiaka: ${shown(q, a) || '–'}\n\n${note}`;
-      open('https://github.com/JaGajdos/monitor9/issues/new?' + new URLSearchParams({ title: `Chyba v úlohe ${id}: ${why}`, body }), '_blank', 'noopener');
-    }
-    dlg.innerHTML = `<h3>${rep.conf() ? 'Ďakujeme, chyba je nahlásená' : 'Dokonči nahlásenie na GitHube'}</h3><div class="nav"><button class="primary" data-a="close">Zavrieť</button></div>`;
-  } else { $('#bugmsg').textContent = 'Napíš do poznámky, čo je zle.'; $('#bugnote').focus(); }
+  if (why === 'Niečo iné' && !note) { $('#bugmsg').textContent = 'Napíš do poznámky, čo je zle.'; return $('#bugnote').focus(); }
+  rep.push('e', 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { t: Date.now(), id, subj: SUBJECTS[q.subj].name, topic: SUBJECTS[q.subj].topics[q.topic], q: plain(q.q).slice(0, 180), why, note, a: shown(q, a), c: q.type === 'choice' ? shown(q, q.answer) : answerText(q), title: S.title });
+  rep.flush();
+  dlg.innerHTML = '<h3>Ďakujeme, chyba je nahlásená</h3><div class="nav"><button class="primary" data-a="close">Zavrieť</button></div>';
 }
 
 /* ---------- test ---------- */
@@ -218,7 +211,7 @@ function learn(subj, id) {
     Object.entries(s.topics).map(([t, n]) => `<h2 id="s-${t}">${n}</h2><div class="rows less">${all.filter(l => l.topic === t).map(l => `<button data-a="lesson" data-s="${subj}" data-l="${l.id}"><span>${l.title}</span></button>`).join('')}</div>`).join(''));
     return;
   }
-  if (rep.conf()) { rep.push('l', 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { t: Date.now(), subj: s.name, title: all[i].title }); rep.flush(); }
+  rep.push('l', 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { t: Date.now(), subj: s.name, title: all[i].title }); rep.flush();
   const l = all[i], n = Math.min(10, l.ids.length), nb = (x, t) => x ? `<button data-a="lesson" data-s="${subj}" data-l="${x.id}">${t}</button>` : '';
   const side = all.filter(x => x.topic === l.topic).map(x => `<a href="#/ucivo/${subj}/${x.id}" ${x === l ? 'aria-current="page"' : ''}>${x.title}</a>`);
   app.innerHTML = page(side, `${crumbs(['Učivo: ' + subjName(subj), 'ucivo/' + subj], [s.topics[l.topic]])}<h1>${l.title}</h1><p class="sum">${l.sum}</p>${back()}`, `<article class="lesson">
@@ -229,41 +222,22 @@ function learn(subj, id) {
   <div class="nav">${nb(all[i - 1], '← Predošlé')}${nb(all[i + 1], 'Ďalšie →')}</div></article>`);
 }
 
-/* ---------- zapnutie posielania výsledkov ---------- */
-const setupLink = c => `${location.origin}${location.pathname}#/zber/${c.id}/${encodeURIComponent(c.nick)}`;
-function zber(id, nick) {
+/* ---------- prezývka (povinná, bez nej sa nič iné neotvorí) ---------- */
+function nickPage() {
   stopTimer(); hideTools(); app.className = '';
-  const c = rep.conf(), n = rep.pending(); try { nick = decodeURIComponent(nick ?? ''); } catch { nick = ''; }
-  const link = id && rep.parseId(id);
-  app.innerHTML = page([], `${crumbs(['Posielanie výsledkov'])}<h1>Posielanie výsledkov</h1><p>Každá odpoveď z tohto zariadenia sa zapíše do Google tabuľky rodiča.</p>`, `
-  ${c ? `<div class="card box stack"><span class="lab">Zapnuté</span><p>Prezývka: <b>${esc(c.nick)}</b><br><span class="muted">${n ? `Na odoslanie čaká: ${n}. ${rep.old() ? 'Nahlásené chyby sa odošlú po aktualizácii skriptu.' : 'Odošle sa samo, keď bude internet.'}` : 'Všetko je odoslané.'}</span></p><div class="row"><button data-a="unzber">Vypnúť na tomto zariadení</button></div></div>
-  ${rep.old() ? `<h2>Aktualizuj skript v tabuľke</h2><div class="card lesson"><p>Nová verzia pridá hárok <b>Chyby</b> s nahlásenými chybami v úlohách. Stačí to urobiť raz, na počítači.</p><ol>
-  <li>V tabuľke otvor <b>Rozšírenia → Apps Script</b>.</li>
-  <li>Zmaž starý skript, vlož nový a ulož ho. <button class="hint" data-a="copyscript">Skopírovať skript</button></li>
-  <li>Zvoľ <b>Nasadiť → Spravovať nasadenia</b>, klikni na ceruzku, pri verzii vyber <b>Nová verzia</b> a potvrď <b>Nasadiť</b>. Adresa ostane rovnaká.</li>
-  <li>Obnov túto stránku. Keď je skript aktuálny, tento návod zmizne.</li></ol></div>` : ''}
-  <h2>Zapnúť na ďalšom zariadení</h2><p>Otvor tam tento odkaz a potvrď ho. Nezverejňuj ho, dá sa cezeň zapisovať do tabuľky.</p><p class="ans wide"><input id="slink" readonly aria-label="Odkaz na zapnutie" value="${esc(setupLink(c))}"></p><p><button data-a="copylink">Skopírovať odkaz</button></p>` : ''}
-  ${!c || link ? `<h2>${c ? 'Zmeniť nastavenie' : link ? 'Zapnúť posielanie?' : '1. Zapnutie'}</h2>
-  <div class="card stack"><p>Posiela sa prezývka, názov testu, úloha, odpoveď, či bola správna, čas a nahlásené chyby v úlohách. Poznámky z papiera sa neposielajú. Použi iba prezývku, nie celé meno.</p>
-  <label>Prezývka<span class="ans wide"><input id="znick" maxlength="30" autocomplete="off" value="${esc(nick || c?.nick || '')}"></span></label>
-  <label ${link ? 'hidden' : ''}>Adresa webovej aplikácie (končí sa na /exec)<span class="ans wide"><input id="zurl" inputmode="url" autocomplete="off" placeholder="https://script.google.com/macros/s/…/exec" value="${link ? esc(link) : ''}"></span></label>
-  <p id="zmsg" role="status"></p><button class="primary" data-a="zapni">Vyskúšať spojenie a zapnúť</button></div>` : ''}
-  ${!c && !link ? `<h2>2. Ako získať adresu</h2><div class="card lesson"><ol>
-  <li>Prihlás sa do súkromného Google účtu a otvor <a href="https://sheets.new" target="_blank" rel="noopener">novú tabuľku</a>.</li>
-  <li>V menu zvoľ <b>Rozšírenia → Apps Script</b>.</li>
-  <li>Zmaž, čo tam je, vlož skript a ulož ho. <button class="hint" data-a="copyscript">Skopírovať skript</button></li>
-  <li>Klikni na <b>Nasadiť → Nové nasadenie</b>, pri ozubenom koliesku vyber <b>Webová aplikácia</b>. Spustiť ako: <b>Ja</b>. Prístup má: <b>Ktokoľvek</b>.</li>
-  <li>Povoľ prístup. Google upozorní, že aplikáciu neoveril, lebo je to tvoj vlastný skript: <b>Rozšírené → Prejsť na…</b></li>
-  <li>Skopíruj adresu <b>Webová aplikácia</b> a vlož ju hore.</li></ol></div>` : ''}`);
+  const u = rep.user();
+  app.innerHTML = page([], `${u ? crumbs(['Prezývka']) : ''}<h1>${u ? 'Zmeniť prezývku' : 'Vyber si prezývku'}</h1><p>${u ? 'Nová prezývka bude platiť pre ďalšie odpovede.' : 'Bez prihlásenia a hesla. Stačí prezývka a môžeš začať cvičiť.'}</p>`, `
+  <div class="card stack"><label>Prezývka<span class="ans wide"><input id="znick" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" aria-describedby="nickinfo" value="${esc(u?.nick ?? '')}"></span></label>
+  <p id="zmsg" role="status"></p>
+  <p class="muted" id="nickinfo">Nepíš celé meno, e-mail ani telefón.</p>
+  <div class="row">${u ? '<button data-a="home">Zrušiť</button>' : ''}<button class="primary" data-a="nick">${u ? 'Uložiť' : 'Začať'}</button></div></div>
+  <div class="card"><p><b>Čo sa posiela autorovi stránky</b></p><p>Do jeho Google tabuľky sa zapíše prezývka, tvoje odpovede a výsledky, otvorené návody, nahlásené chyby, čas, typ zariadenia, veľkosť displeja, prehliadač a náhodný kód zariadenia. Poznámky z papiera sa neposielajú.</p></div>`);
 }
-// Zistí, či je už v tabuľke nový skript
-async function checkScript() {
-  const c = rep.conf(); if (!c || !rep.old()) return;
-  const v = await rep.ping(c.id, c.nick), n = rep.conf();
-  if (v < 2 || n?.id !== c.id) return;
-  rep.enable(n.id, n.nick, v); await rep.flush(); if (location.hash === '#/zber') zber();
+function saveNick() {
+  const n = $('#znick').value.replace(/\s+/g, ' ').trim(), bad = n.length < 2 ? 'Prezývka musí mať aspoň 2 znaky.' : /@|\d{7}/.test(n.replace(/ /g, '')) ? 'Nepíš e-mail ani telefón, stačí prezývka.' : '';
+  if (bad) { $('#zmsg').textContent = bad; return $('#znick').focus(); }
+  rep.setNick(n); location.hash === '#/prezyvka' ? go('') : render();
 }
-const copy = async (t, b) => { try { await navigator.clipboard.writeText(t); const o = b.textContent; b.textContent = 'Skopírované ✓'; setTimeout(() => { b.textContent = o; }, 2000); } catch { prompt('Skopíruj text:', t); } };
 
 /* ---------- výsledok ---------- */
 function result() {
@@ -295,7 +269,7 @@ function render() {
   if (location.hash !== '#/test' && cur) { report(); cur = null; since = 0; }
   const r = location.hash.slice(2);
   const [p, s, l] = r.split('/');
-  p === 'ucivo' ? learn(s, l) : p === 'zber' ? (zber(s, l), checkScript()) : r === 'test' ? test() : r === 'vysledok' ? result() : home(); scrollTo(0, 0);
+  !rep.user() ? nickPage() : p === 'ucivo' ? learn(s, l) : p === 'prezyvka' ? nickPage() : r === 'test' ? test() : r === 'vysledok' ? result() : home(); scrollTo(0, 0);
   $('#top').hidden = app.classList.contains('run');
   const here = p === 'ucivo' ? `#/ucivo/${s}` : '#/';
   document.querySelectorAll('#nav a').forEach(a => a.getAttribute('href') === here ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
@@ -313,19 +287,8 @@ const act = {
   random: d => { const s = SUBJECTS[d.s]; ask({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – náhodný test`, ids: compose(d.s, QUESTIONS, s.topics, store.get('seen', {})), limit: s.minutes * 60 }); },
   model: d => { const t = MODEL[d.s][d.i]; ask({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – vzorový test ${+d.i + 1}`, test: t.id, ids: t.ids, limit: SUBJECTS[d.s].minutes * 60 }); },
   topic: d => { const s = SUBJECTS[d.s]; ask({ title: s.topics[d.t], ids: pick(Object.values(QUESTIONS).filter(q => q.subj === d.s && q.topic === d.t), 10, store.get('seen', {})).map(q => q.id) }); },
-  zapni: async (d, b) => {
-    const nick = $('#znick').value.trim(), id = rep.parseId($('#zurl').value), m = $('#zmsg');
-    if (!nick) { m.textContent = 'Napíš prezývku.'; return $('#znick').focus(); }
-    if (!id) { m.textContent = 'Toto nie je správna adresa. Má sa začínať https://script.google.com/ a končiť /exec.'; return $('#zurl').focus(); }
-    b.disabled = true; m.textContent = 'Skúšam spojenie…'; const ok = await rep.ping(id, nick);
-    if (!m.isConnected) return; b.disabled = false;
-    if (!ok) { m.textContent = 'Spojenie sa nepodarilo. Skontroluj internet, adresu a či má k aplikácii prístup „Ktokoľvek“.'; return; }
-    rep.enable(id, nick, ok); go('zber');
-  },
-  unzber: () => { const n = rep.pending(); if (n && !confirm(`Neodoslané záznamy (${n}) sa stratia. Vypnúť?`)) return; rep.disable(); zber(); },
+  nick: saveNick,
   bug: d => bugDlg(d.q), sendbug: d => sendBug(d.q),
-  copylink: (d, b) => copy($('#slink').value, b),
-  copyscript: async (d, b) => { try { const r = await fetch('zber/skript.gs?v=6'); if (!r.ok) throw 0; copy(await r.text(), b); } catch { b.textContent = 'Nepodarilo sa, skús znova'; } },
   learn: d => go('ucivo/' + d.s), lesson: d => go(`ucivo/${d.s}/${d.l}`), result: () => go('vysledok'),
   practice: d => { if (S && !S.done && answered() && !confirm(`Máš rozpracované: ${S.title}. Začať precvičovanie a rozpracované zahodiť?`)) return; const l = LESSONS.find(x => x.subj === d.s && x.id === d.l); start({ title: l.title, ids: pick(l.ids.map(i => QUESTIONS[i]), 10, store.get('seen', {})).map(q => q.id), mode: 'each', lesson: `${d.s}/${d.l}` }); },
   retry: () => { const ids = S.ids.filter(i => !isCorrect(QUESTIONS[i], S.ans[i])); ask({ title: 'Opakovanie chýb', ids }); },
@@ -348,6 +311,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('input', e => { if (e.target.id === 'in') { S.ans[S.ids[S.i]] = e.target.value; save(); changed(); } });
 document.addEventListener('keydown', e => {
   if (e.target.role === 'tab' && /^Arrow(Left|Right)$/.test(e.key)) { const k = Object.keys(TABS), i = k.indexOf(e.target.dataset.t) + (e.key === 'ArrowRight' ? 1 : -1); e.preventDefault(); return act.tab({ t: k[(i + k.length) % k.length] }); }
+  if (e.key === 'Enter' && e.target.id === 'znick') { e.preventDefault(); return saveNick(); }
   if (e.key === 'Enter' && e.target.id === 'in') { e.preventDefault(); $('#chk') ? act.check() : $('[data-a=next]')?.click(); } });
 document.addEventListener('change', e => {
   if (e.target.name === 'mode') prefs.mode = e.target.value;
@@ -362,4 +326,4 @@ initTools({
   insert: v => { const e = $('#in'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.scrollIntoView({ block: 'center' }); }
 });
 render();
-rep.flush();
+rep.hello();

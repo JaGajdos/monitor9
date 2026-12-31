@@ -1,41 +1,64 @@
-// Nepovinné odosielanie výsledkov do Google tabuľky (zber/skript.gs). Zapína sa iba na konkrétnom zariadení cez #/zber.
-const K = 'monitor9.report', Q = 'monitor9.queue';
-const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
-const set = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch { /* súkromný režim */ } };
-const okId = id => /^[\w-]{20,200}$/.test(id ?? '');
-// Z adresy webovej aplikácie vyberie jej identifikátor. Iná adresa ako script.google.com sa neprijme.
-export const parseId = s => { const t = String(s ?? '').trim(), m = t.match(/^https:\/\/script\.google\.com\/[\w./-]*\bs\/([\w-]+)\/exec$/); return m && okId(m[1]) ? m[1] : okId(t) ? t : null; };
-export const conf = () => { const c = get(K); return c && okId(c.id) && c.nick ? c : null; };
-// v = verzia skriptu v tabuľke; nahlásené chyby (e) prijíma až verzia 2
-export const enable = (id, nick, v = 1) => set(K, { id, nick, v });
-export const old = () => { const c = conf(); return !!c && !(c.v >= 2); };
-export const disable = () => { set(K, null); set(Q, null); };
-export const pending = () => Object.keys(get(Q) ?? {}).length;
+// Prezývka žiaka a odosielanie výsledkov do Google tabuľky (zber/skript.gs).
+// SHEET je identifikátor nasadenej webovej aplikácie: časť adresy medzi /macros/s/ a /exec.
+const SHEET = 'AKfycbxdkQC0wpRBjgrWR-VNUfi0-AKzR63bwfOpo3Fu3RNDCoOoVYJ2nYfxGBOzBxMXWGKj';
+const U = 'monitor9.user', Q = 'monitor9.queue', MAX = 600;
+// Keď prehliadač nedovolí ukladanie, údaje platia aspoň do zatvorenia stránky
+const box = (() => { try { localStorage.setItem('monitor9.x', '1'); localStorage.removeItem('monitor9.x'); return localStorage; } catch { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, x) => { m[k] = x; }, removeItem: k => { delete m[k]; } }; } })();
+const get = k => { try { return JSON.parse(box.getItem(k)); } catch { return null; } };
+const set = (k, v) => { try { v ? box.setItem(k, JSON.stringify(v)) : box.removeItem(k); } catch { /* plné úložisko */ } };
+const code = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 
-async function post(id, nick, items, keepalive = false) {
+export const user = () => { const u = get(U); return u?.nick && u.dev ? u : null; };
+// Kód zariadenia je náhodný a odlíši rovnaké prezývky na rovnakých mobiloch
+export function setNick(nick) { const u = get(U); set(U, { nick, dev: u?.dev ?? code(), t0: u?.nick === nick ? u.t0 : Date.now() }); hello(); }
+
+/* ---------- zariadenie a prehliadač ---------- */
+const ua = navigator.userAgent, ver = r => ua.match(r)?.[1];
+function browser() {
+  for (const [n, r] of [['Edge', /Edg(?:A|iOS)?\/(\d+)/], ['Opera', /(?:OPR|OPT)\/(\d+)/], ['Samsung Internet', /SamsungBrowser\/(\d+)/], ['Firefox', /(?:Firefox|FxiOS)\/(\d+)/], ['Chrome', /(?:Chrome|CriOS)\/(\d+)/], ['Safari', /Version\/(\d+)[\d.]* .*Safari/]]) if (r.test(ua)) return `${n} ${ver(r)}`;
+  return 'iný';
+}
+function system() {
+  if (/iPhone/.test(ua)) return 'iPhone';
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
+  if (/Android/.test(ua)) { const m = ver(/Android [\d.]+; ([^;)]+?)(?: Build|\)|;)/); return 'Android' + (m && !/^(K|Mobile|Tablet|rv:.*)$/.test(m) ? ' ' + m : ''); }
+  return /Windows/.test(ua) ? 'Windows' : /CrOS/.test(ua) ? 'Chromebook' : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'iné';
+}
+let device = system();
+// Chrome na Androide tají model v user agente, dá sa však zistiť samostatne
+const ready = (async () => { try { const m = (await navigator.userAgentData?.getHighEntropyValues(['model']))?.model; if (m && device.startsWith('Android')) device = 'Android ' + m; } catch { /* nepodporované */ } })();
+// Záznam o zariadení: pri zadaní prezývky a pri každom otvorení stránky
+export async function hello() { await ready; const u = user(); if (!u) return; push('u', `${u.dev}/${u.nick}`, { t0: u.t0, t: Date.now(), screen: `${screen.width} × ${screen.height}`, ua }); flush(); }
+
+/* ---------- fronta a odosielanie ---------- */
+async function post(items, u, keepalive) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 30000);
   try {
     // Telo ako text/plain: prehliadač potom neposiela predbežnú požiadavku, ktorú Apps Script nepozná
-    const r = await fetch(`https://script.google.com/macros/s/${id}/exec`, { method: 'POST', body: JSON.stringify({ nick, items }), credentials: 'omit', keepalive, signal: c.signal });
-    const d = await r.json(); return d.ok === true ? Number(d.v) || 1 : 0;
-  } catch { return 0; } finally { clearTimeout(t); }
+    const r = await fetch(`https://script.google.com/macros/s/${SHEET}/exec`, { method: 'POST', body: JSON.stringify({ nick: u.nick, dev: u.dev, device, browser: browser(), items }), credentials: 'omit', keepalive, signal: c.signal });
+    return (await r.json()).ok === true;
+  } catch { return false; } finally { clearTimeout(t); }
 }
-// Vráti verziu skriptu, pri neúspechu 0
-export const ping = (id, nick) => post(id, nick, []);
-
 let busy = false, timer = 0, v = Date.now();
-// Rovnaký kľúč nahradí staršiu neodoslanú verziu
-export function push(kind, key, data) { if (!conf()) return; const q = get(Q) ?? {}; q[key] = { v: ++v, kind, data }; set(Q, q); }
+// Rovnaký kľúč nahradí staršiu neodoslanú verziu. Prezývka sa ukladá k záznamu, aby ju neskoršia zmena neprepísala.
+export function push(kind, key, data) {
+  const u = user(); if (!u) return;
+  const q = get(Q) ?? {}; q[key] = { v: ++v, kind, nick: u.nick, data };
+  for (const k of Object.keys(q).slice(0, -MAX)) delete q[k];
+  set(Q, q);
+}
 export async function flush(keepalive = false) {
-  const c = conf(); if (!c || busy) return;
-  const batch = Object.entries(get(Q) ?? {}).sort((a, b) => (a[1].kind === 'e') - (b[1].kind === 'e')).slice(0, 40); if (!batch.length) return;
+  const u = user(); if (!SHEET || !u || busy) return;
+  const batch = Object.entries(get(Q) ?? {}).slice(0, 40); if (!batch.length) return;
   busy = true; clearTimeout(timer);
-  const ok = await post(c.id, c.nick, batch.map(([key, x]) => ({ key, kind: x.kind, data: x.data })), keepalive);
+  const ok = await post(batch.map(([key, x]) => ({ key, kind: x.kind, nick: x.nick ?? u.nick, data: x.data })), u, keepalive);
   busy = false;
-  if (!ok) { timer = setTimeout(flush, 60000); return; }
-  const now = conf(); if (now && now.id === c.id && now.v !== ok) set(K, { ...now, v: ok });
-  // Starý skript nahlásené chyby nepozná a zahodil by ich, preto počkajú na jeho aktualizáciu
-  const q = get(Q) ?? {}; for (const [k, x] of batch) if (q[k]?.v === x.v && (ok >= 2 || x.kind !== 'e')) delete q[k];
-  set(Q, Object.keys(q).length ? q : null); if (Object.values(q).some(x => ok >= 2 || x.kind !== 'e')) flush();
+  if (!ok) { timer = setTimeout(flush, 45000 + Math.random() * 30000); return; }
+  const q = get(Q) ?? {}; for (const [k, x] of batch) if (q[k]?.v === x.v) delete q[k];
+  set(Q, Object.keys(q).length ? q : null); if (Object.keys(q).length) flush();
 }
 addEventListener('online', () => flush());
+
+// Kto mal posielanie zapnuté v predošlej verzii, prezývku nezadáva znova
+const old = get('monitor9.report'); if (old?.nick && !user()) setNick(old.nick);
+if (old) set('monitor9.report', null);
