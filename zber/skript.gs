@@ -5,8 +5,10 @@
 const STLPCE = {
   'Odpovede': ['Čas', 'Prezývka', 'Test', 'Vyhodnotenie', 'Predmet', 'Téma', 'Č.', 'Úloha', 'Zadanie', 'Odpoveď žiaka', 'Správna odpoveď', 'Správne', 'Sekundy', 'Kľúč'],
   'Testy': ['Začiatok', 'Posledná aktivita', 'Prezývka', 'Test', 'Vyhodnotenie', 'Úloh', 'Zodpovedané', 'Správne', 'Úspešnosť', 'Minúty', 'Dokončený', 'Kľúč'],
-  'Návody': ['Čas', 'Prezývka', 'Predmet', 'Návod', 'Kľúč']
+  'Návody': ['Čas', 'Prezývka', 'Predmet', 'Návod', 'Kľúč'],
+  'Chyby': ['Čas', 'Prezývka', 'Úloha', 'Predmet', 'Téma', 'Zadanie', 'Čo je zle', 'Poznámka', 'Odpoveď žiaka', 'Správna odpoveď', 'Test', 'Vybavené', 'Kľúč']
 };
+const VERZIA = 2;
 // Apostrof na začiatku zaručí, že sa text uloží ako text, nie ako vzorec alebo dátum
 const text = (v, n) => "'" + String(v === undefined || v === null ? '' : v).slice(0, n || 200);
 const cislo = v => Number(v) || 0;
@@ -19,16 +21,17 @@ function doPost(e) {
   try {
     zamok.waitLock(20000);
     const d = JSON.parse(e.postData.contents), meno = text(d.nick, 30), polozky = (d.items || []).slice(0, 60);
-    const riadky = { 'Odpovede': [], 'Testy': [], 'Návody': [] };
+    const riadky = { 'Odpovede': [], 'Testy': [], 'Návody': [], 'Chyby': [] };
     polozky.forEach(p => {
       const x = p.data || {}, k = text(p.key, 80);
       if (p.kind === 'q') riadky['Odpovede'].push([cas(x.t), meno, text(x.title), text(x.mode, 30), text(x.subj, 40), text(x.topic, 60), cislo(x.no), text(x.id, 20), text(x.q), text(x.a), text(x.c), x.ok ? 'áno' : 'nie', cislo(x.sec), k]);
       if (p.kind === 't') riadky['Testy'].push([cas(x.t0), cas(x.t), meno, text(x.title), text(x.mode, 30), cislo(x.n), cislo(x.answered), cislo(x.ok), cislo(x.answered) ? cislo(x.ok) / cislo(x.answered) : 0, Math.round(cislo(x.sec) / 6) / 10, x.done ? 'áno' : 'nie', k]);
       if (p.kind === 'l') riadky['Návody'].push([cas(x.t), meno, text(x.subj, 40), text(x.title), k]);
+      if (p.kind === 'e') riadky['Chyby'].push([cas(x.t), meno, text(x.id, 20), text(x.subj, 40), text(x.topic, 60), text(x.q), text(x.why, 60), text(x.note, 500), text(x.a), text(x.c), text(x.title), '', k]);
     });
     Object.keys(riadky).forEach(n => zapis(n, riadky[n]));
     prehlad();
-    return odpoved({ ok: true });
+    return odpoved({ ok: true, v: VERZIA });
   } catch (err) {
     return odpoved({ ok: false, error: String(err) });
   } finally {

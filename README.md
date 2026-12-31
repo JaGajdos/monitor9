@@ -49,6 +49,10 @@ Pri zmene matematickej úlohy uprav aj jej prepočet v `tests/verify.mjs`.
 
 Písma Montserrat a Open Sans sú v priečinku `fonts/` pod licenciou SIL OFL. Po zmene zvýš číslo za `?v=` v `index.html` aj v importoch na začiatku `js/app.js`, aby prehliadače nepoužili starú verziu.
 
+## Nahlásenie chyby v úlohe
+
+Tlačidlo je pod každou úlohou v teste aj v riešeniach. Na zariadení so zapnutým posielaním sa nahlásenie zapíše do hárka Chyby (skript verzie 2 a vyššej, starší ho neprijme a nahlásenie čaká v zariadení). Inde sa otvorí predvyplnené hlásenie v GitHub Issues.
+
 ## Posielanie výsledkov do Google tabuľky
 
 Zapína sa pre jedno zariadenie na stránke `#/zber`, kde je aj postup. Skript pre tabuľku je `zber/skript.gs`, odosielanie rieši `js/report.js`. Odpoveď sa pošle pri odchode z úlohy alebo po jej skontrolovaní, bez internetu čaká vo fronte. Adresa tabuľky ani prezývka v repozitári nie sú. Po zmene skriptu ho treba v Apps Script znova nasadiť (Spravovať nasadenia → nová verzia).
