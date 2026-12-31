@@ -6,11 +6,12 @@ const U = 'monitor9.user', Q = 'monitor9.queue', MAX = 600;
 const box = (() => { try { localStorage.setItem('monitor9.x', '1'); localStorage.removeItem('monitor9.x'); return localStorage; } catch { const m = {}; return { getItem: k => m[k] ?? null, setItem: (k, x) => { m[k] = x; }, removeItem: k => { delete m[k]; } }; } })();
 const get = k => { try { return JSON.parse(box.getItem(k)); } catch { return null; } };
 const set = (k, v) => { try { v ? box.setItem(k, JSON.stringify(v)) : box.removeItem(k); } catch { /* plné úložisko */ } };
-const code = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+const code = (n = 6) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
 
 export const user = () => { const u = get(U); return u?.nick && u.dev ? u : null; };
 // Kód zariadenia je náhodný a odlíši rovnaké prezývky na rovnakých mobiloch
-export function setNick(nick) { const u = get(U); set(U, { nick, dev: u?.dev ?? code(), t0: u?.nick === nick ? u.t0 : Date.now() }); hello(); }
+// kod je dlhší kód žiaka: pod ním je v tabuľke uložený postup a dá sa načítať na inom zariadení
+export function setNick(nick, kod) { const u = get(U); set(U, { nick, dev: u?.dev ?? code(), kod: kod ?? u?.kod ?? code(10).toUpperCase(), t0: u?.nick === nick ? u.t0 : Date.now() }); hello(); }
 
 /* ---------- zariadenie a prehliadač ---------- */
 const ua = navigator.userAgent, ver = r => ua.match(r)?.[1];
@@ -31,14 +32,16 @@ const ready = (async () => { try { const m = (await navigator.userAgentData?.get
 export async function hello() { await ready; const u = user(); if (!u) return; push('u', `${u.dev}/${u.nick}`, { t0: u.t0, t: Date.now(), screen: `${screen.width} × ${screen.height}`, ua }); flush(); }
 
 /* ---------- fronta a odosielanie ---------- */
-async function post(items, u, keepalive) {
+// Vráti odpoveď skriptu alebo null
+export async function api(body, keepalive = false) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), 30000);
   try {
     // Telo ako text/plain: prehliadač potom neposiela predbežnú požiadavku, ktorú Apps Script nepozná
-    const r = await fetch(`https://script.google.com/macros/s/${SHEET}/exec`, { method: 'POST', body: JSON.stringify({ nick: u.nick, dev: u.dev, device, browser: browser(), items }), credentials: 'omit', keepalive, signal: c.signal });
-    return (await r.json()).ok === true;
-  } catch { return false; } finally { clearTimeout(t); }
+    const r = await fetch(`https://script.google.com/macros/s/${SHEET}/exec`, { method: 'POST', body: JSON.stringify({ device, ...body }), credentials: 'omit', keepalive, signal: c.signal });
+    return await r.json();
+  } catch { return null; } finally { clearTimeout(t); }
 }
+const post = async (items, u, keepalive) => (await api({ nick: u.nick, dev: u.dev, device, browser: browser(), items }, keepalive))?.ok === true;
 let busy = false, timer = 0, v = Date.now();
 // Rovnaký kľúč nahradí staršiu neodoslanú verziu. Prezývka sa ukladá k záznamu, aby ju neskoršia zmena neprepísala.
 export function push(kind, key, data) {
@@ -62,3 +65,5 @@ addEventListener('online', () => flush());
 // Kto mal posielanie zapnuté v predošlej verzii, prezývku nezadáva znova
 const old = get('monitor9.report'); if (old?.nick && !user()) setNick(old.nick);
 if (old) set('monitor9.report', null);
+// Kto používal stránku pred zavedením kódu, dostane ho teraz
+if (user() && !user().kod) set(U, { ...get(U), kod: code(10).toUpperCase() });

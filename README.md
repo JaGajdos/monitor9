@@ -55,6 +55,8 @@ Písma Montserrat a Open Sans sú v priečinku `fonts/` pod licenciou SIL OFL. P
 
 Každý si pri prvom otvorení zadá prezývku. Odpovede, výsledky testov, otvorené návody, nahlásené chyby a údaje o zariadení sa posielajú do jednej Google tabuľky. Odosielanie rieši `js/report.js`, skript v tabuľke je `zber/skript.gs`. Bez internetu záznamy čakajú vo fronte v prehliadači.
 
-- Identifikátor webovej aplikácie je v konštante `SHEET` v `js/report.js`. Je verejný a dá sa cezeň do tabuľky iba zapisovať, nie z nej čítať.
+- Identifikátor webovej aplikácie je v konštante `SHEET` v `js/report.js`. Je verejný a dá sa cezeň do tabuľky zapisovať. Čítať sa dá iba postup žiaka, a to len so znalosťou jeho kódu.
 - Rovnaké prezývky rozlišuje náhodný kód zariadenia, ku ktorému sa zapíše aj typ zariadenia a prehliadač.
+- Denná päťka, séria dní a mapa tém sa počítajú v `js/progress.js`. Postup je uložený v prehliadači a ako JSON v hárku Postup pod 10-znakovým kódom žiaka. Na inom zariadení sa načíta zadaním kódu (`#/kod`), postupy z viacerých zariadení sa spájajú.
+- Kód sa dá poslať e-mailom z účtu vlastníka tabuľky (najviac 50 denne, 3 na jeden kód a adresu za 6 hodín). Adresa sa do tabuľky nezapisuje. Pred nasadením skriptu verzie 4 treba v editore raz spustiť funkciu `povolenie` a potvrdiť prístup.
 - Po zmene skriptu ho treba v Apps Script znova nasadiť: Nasadiť → Spravovať nasadenia → Nová verzia.

@@ -141,4 +141,25 @@ for (const [k, S] of Object.entries(SUBJECTS)) {
   }
   for (const f in H) assert.equal(H[f].length, count[f], 'počet nápovedí ' + f);
 }
+// Postup: spájanie, séria, úrovne tém a denná päťka
+{
+  const pg = await import('../js/progress.js'), D = 20000, days = a => ({ days: Object.fromEntries(a.map(d => [D - d, 5])) });
+  const a = pg.empty(), b = pg.empty(), at = m => new Date(m * 6e4);
+  pg.record(a, 'mat1-1', 0, at(100)); pg.record(b, 'mat1-1', 1, at(200)); pg.record(b, 'mat1-2', 2, at(150)); a.best.m1 = 12; b.best.m1 = 9;
+  const m = pg.merge(a, b); assert.deepEqual(m, pg.merge(b, a)); assert.deepEqual(pg.merge(m, a), m); assert.deepEqual(m.q['mat1-1'], [1, 1, 200]); assert.equal(m.best.m1, 12);
+  for (const [list, want] of [[[], 0], [[0], 1], [[1], 1], [[2], 1], [[3], 0], [[0, 1, 2], 3], [[0, 2, 3], 3], [[0, 2, 4], 2], [[0, 3], 1], [[0, 2, 3, 4, 5, 6, 7, 9, 10], 9], [[1, 2, 3], 3], [[0, 2, 3, 4, 5, 6, 8], 6]]) assert.equal(pg.streak(days(list), D), want, 'séria ' + list);
+  assert.equal(pg.streak({ days: { [D]: 4 } }, D), 0);
+  const pool = Array.from({ length: 30 }, (_, i) => ({ id: 'x-' + i })), st = (...r) => ({ q: Object.fromEntries(r.map((x, i) => ['x-' + i, [1, x, i]])) }), lv = (...r) => pg.topic(st(...r), pool).level, rep = (n, x) => Array(n).fill(x);
+  assert.deepEqual([lv(), lv(-1), lv(1), lv(1, 1, 1, 0, 0), lv(...rep(9, 1)), lv(...rep(10, 1)), lv(...rep(10, 2)), lv(...rep(3, 0), ...rep(8, 1)), lv(...rep(10, 0), ...rep(15, 1))], [0, 0, 1, 2, 2, 3, 1, 2, 3]);
+  const S = pg.empty(), used = new Set(), weak = Object.values(QUESTIONS).filter(q => q.topic === 'percenta'); let w = 0;
+  for (const q of Object.values(QUESTIONS)) pg.record(S, q.id, weak.includes(q) || Math.random() < .1 ? 0 : 1, at(1000));
+  for (let i = 0; i < 300; i++) {
+    const now = new Date(Date.UTC(2027, 0, 1 + i, 12)), ids = pg.daily(i < 150 ? S : pg.empty(), QUESTIONS, CONTEXTS, now), Q = ids.map(x => QUESTIONS[x]);
+    assert.equal(new Set(ids).size, 5); assert.equal(new Set(Q.map(q => q.subj + q.topic)).size, 5); assert([2, 3].includes(Q.filter(q => q.subj === 'mat').length)); assert.equal(Q[0].type, 'choice');
+    if (i < 150) w += Q.some(q => q.topic === 'percenta'); ids.forEach(x => used.add(x));
+  }
+  assert.equal(w, 150, 'najslabšia téma je v každej dennej päťke');
+  const T = pg.empty(); let again = 0; for (let i = 0; i < 40; i++) { const now = new Date(Date.UTC(2027, 0, 1 + i, 12)); for (const x of pg.daily(T, QUESTIONS, CONTEXTS, now)) { if (T.q[x]) again++; pg.record(T, x, 1, now); } }
+  assert.equal(again, 0, 'pri správnych odpovediach sa za 40 dní nič neopakuje'); console.log('denná päťka: rôznych úloh', used.size);
+}
 console.log('OK,', n, 'úloh');

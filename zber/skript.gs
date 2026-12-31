@@ -1,5 +1,6 @@
 // Monitor 9 – zber výsledkov do tejto Google tabuľky.
 // Vlož do Rozšírenia → Apps Script a nasaď ako webovú aplikáciu (Spustiť ako: ja, Prístup: ktokoľvek).
+// Pred nasadením spusti v editore funkciu povolenie a potvrď prístup: od verzie 4 skript posiela aj e-mail s kódom žiaka.
 // Skript pracuje iba s tabuľkou, v ktorej je vložený.
 
 const KTO = ['Zariadenie', 'Prehliadač', 'Kód zariadenia'];
@@ -8,9 +9,11 @@ const STLPCE = {
   'Testy': ['Začiatok', 'Posledná aktivita', 'Prezývka', 'Test', 'Vyhodnotenie', 'Úloh', 'Zodpovedané', 'Správne', 'Úspešnosť', 'Minúty', 'Dokončený', 'Kľúč', ...KTO],
   'Návody': ['Čas', 'Prezývka', 'Predmet', 'Návod', 'Kľúč', ...KTO],
   'Chyby': ['Čas', 'Prezývka', 'Úloha', 'Predmet', 'Téma', 'Zadanie', 'Čo je zle', 'Poznámka', 'Odpoveď žiaka', 'Správna odpoveď', 'Test', 'Vybavené', 'Kľúč', ...KTO],
-  'Zariadenia': ['Prvýkrát', 'Naposledy', 'Prezývka', 'Zariadenie', 'Prehliadač', 'Kód zariadenia', 'Displej', 'User agent', 'Kľúč']
+  'Zariadenia': ['Prvýkrát', 'Naposledy', 'Prezývka', 'Zariadenie', 'Prehliadač', 'Kód zariadenia', 'Displej', 'User agent', 'Kľúč'],
+  'Postup': ['Naposledy', 'Prezývka', 'Kód', 'Vyriešené úlohy', 'Dni cvičenia', 'Zariadenie', 'Postup (JSON)']
 };
-const VERZIA = 3;
+const VERZIA = 4;
+const STRANKA = 'https://jagajdos.github.io/monitor9/';
 // Apostrof na začiatku zaručí, že sa text uloží ako text, nie ako vzorec alebo dátum
 const text = (v, n) => "'" + String(v === undefined || v === null ? '' : v).slice(0, n || 200);
 const cislo = v => Number(v) || 0;
@@ -22,7 +25,9 @@ function doPost(e) {
   const zamok = LockService.getScriptLock();
   try {
     zamok.waitLock(20000);
-    const d = JSON.parse(e.postData.contents), kto = [text(d.device, 60), text(d.browser, 40), text(d.dev, 12)], polozky = (d.items || []).slice(0, 60);
+    const d = JSON.parse(e.postData.contents);
+    if (d.op) return odpoved(Object.assign({ ok: true, v: VERZIA }, d.op === 'sync' ? uloz(d) : d.op === 'load' ? nacitaj(d) : d.op === 'mail' ? posli(d) : { ok: false, error: 'neznáma operácia' }));
+    const kto = [text(d.device, 60), text(d.browser, 40), text(d.dev, 12)], polozky = (d.items || []).slice(0, 60);
     const riadky = { 'Odpovede': [], 'Testy': [], 'Návody': [], 'Chyby': [], 'Zariadenia': [] };
     polozky.forEach(p => {
       const x = p.data || {}, k = text(p.key, 80), meno = text(p.nick || d.nick, 30);
@@ -45,6 +50,55 @@ function doPost(e) {
 }
 const odpoved = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 
+/* ---------- postup žiaka pod kódom ---------- */
+// Kto pozná kód, dostane prezývku a postup. Odpovede ani údaje o zariadeniach sa nevracajú.
+const jeKod = k => /^[A-Z0-9]{10}$/.test(String(k));
+function najdi(kod) {
+  if (!jeKod(kod)) throw new Error('zlý kód');
+  const h = harok('Postup'), n = h.getLastRow(); if (n < 2) return null;
+  const i = h.getRange(2, 3, n - 1, 1).getValues().findIndex(r => String(r[0]) === kod);
+  if (i < 0) return null;
+  const r = h.getRange(i + 2, 1, 1, STLPCE['Postup'].length).getValues()[0];
+  let stav = {}; try { stav = JSON.parse(r[6]); } catch (err) { /* poškodený záznam sa nahradí */ }
+  return { nick: String(r[1]), stav: spoj(stav, {}) };
+}
+function nacitaj(d) { const z = najdi(d.kod); return { nick: z ? z.nick : '', stav: z ? z.stav : null }; }
+function uloz(d) {
+  const z = najdi(d.kod), stav = spoj(d.stav, z ? z.stav : {}), json = JSON.stringify(stav);
+  if (json.length > 49000) throw new Error('priveľa údajov'); // bunka unesie 50 000 znakov
+  zapis('Postup', [[new Date(), text(d.nick, 30), text(d.kod, 10), Object.keys(stav.q).length, Object.keys(stav.days).filter(k => stav.days[k] >= 5).length, text(d.device, 60), text(json, 49000)]]);
+  return { nick: String(d.nick || '').slice(0, 30), stav: stav };
+}
+// Rovnaké pravidlá ako merge() v js/progress.js. Prevezme iba čísla pod známymi názvami, nič iné sa do tabuľky nedostane.
+function spoj(a, b) {
+  const o = { q: {}, days: {}, d5: {}, best: {} }, cele = n => typeof n === 'number' && isFinite(n) && Math.floor(n) === n && n >= -1 && n < 1e9;
+  [a, b].forEach(s => {
+    const q = (s && s.q) || {};
+    Object.keys(q).forEach(k => {
+      const x = q[k], p = o.q[k];
+      if (!/^[a-z0-9]{2,8}-\d{1,3}$/.test(k) || !Array.isArray(x) || x.length !== 3 || !x.every(cele)) return;
+      o.q[k] = !p ? x : x[2] > p[2] || (x[2] === p[2] && x[1] > p[1]) ? [Math.max(x[0], p[0]), x[1], x[2]] : [Math.max(x[0], p[0]), p[1], p[2]];
+    });
+    ['days', 'd5', 'best'].forEach(f => { const m = (s && s[f]) || {}; Object.keys(m).forEach(k => { if (/^[a-z0-9-]{1,12}$/.test(k) && cele(m[k])) o[f][k] = Math.max(o[f][k] || 0, m[k]); }); });
+  });
+  return o;
+}
+// E-mail má pevný text a pošle sa iba kód, ktorý v tabuľke existuje. Limity bránia zneužitiu verejnej adresy skriptu.
+function posli(d) {
+  const adresa = String(d.mail || '').trim().toLowerCase(), c = CacheService.getScriptCache(), p = PropertiesService.getScriptProperties();
+  if (adresa.length > 100 || !/^[a-z0-9._%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/.test(adresa)) return { ok: false, error: 'adresa' };
+  if (!najdi(d.kod)) return { ok: false, error: 'kod' };
+  const dnes = Utilities.formatDate(new Date(), 'Europe/Bratislava', 'yyyy-MM-dd'), den = JSON.parse(p.getProperty('maily') || '{}'), pocet = den.dnes === dnes ? den.pocet : 0;
+  const k1 = 'mk' + d.kod, k2 = 'ma' + adresa, n1 = cislo(c.get(k1)), n2 = cislo(c.get(k2));
+  if (pocet >= 50 || n1 >= 3 || n2 >= 3) return { ok: false, error: 'limit' };
+  p.setProperty('maily', JSON.stringify({ dnes: dnes, pocet: pocet + 1 })); c.put(k1, String(n1 + 1), 21600); c.put(k2, String(n2 + 1), 21600);
+  const kod = d.kod.slice(0, 5) + '-' + d.kod.slice(5);
+  MailApp.sendEmail({ to: adresa, name: 'Monitor 9', subject: 'Monitor 9: tvoj kód ' + kod, body: 'Ahoj,\n\ntvoj kód v Monitore 9 je ' + kod + '.\n\nNa inom zariadení otvor tento odkaz a načíta sa ti celý postup:\n' + STRANKA + '#/kod/' + d.kod + '\n\nKód nikomu neposielaj, otvorí tvoj postup. Ak tento e-mail nečakáš, nič nemusíš robiť.\n' });
+  return {};
+}
+// Spusti raz v editore pred nasadením: Google sa opýta na povolenie posielať e-maily. Nič neodošle.
+function povolenie() { Logger.log('Hotovo, skript má povolenie. Dnes možno poslať ešte ' + MailApp.getRemainingDailyQuota() + ' e-mailov.'); }
+
 function harok(nazov) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let h = ss.getSheetByName(nazov);
@@ -62,7 +116,7 @@ function harok(nazov) {
 // Riadok s rovnakým kľúčom prepíše (žiak zmenil odpoveď), inak pridá nový
 function zapis(nazov, riadky) {
   if (!riadky.length) return;
-  const h = harok(nazov), kl = STLPCE[nazov].indexOf('Kľúč');
+  const h = harok(nazov), kl = STLPCE[nazov].indexOf(nazov === 'Postup' ? 'Kód' : 'Kľúč');
   const s = STLPCE[nazov].length, n = h.getLastRow(), kde = {};
   if (n > 1) h.getRange(2, kl + 1, n - 1, 1).getValues().forEach((r, i) => { kde[r[0]] = i + 2; });
   const nove = [];

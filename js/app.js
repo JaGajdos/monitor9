@@ -6,7 +6,8 @@ import { LESSONS } from '../data/learn.js?v=10';
 import { MODEL } from '../data/model.js?v=4';
 import HM from '../data/hints-mat.js?v=10';
 import HS from '../data/hints-sjl.js?v=10';
-import * as rep from './report.js?v=7';
+import * as rep from './report.js?v=11';
+import * as pg from './progress.js?v=11';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -20,10 +21,41 @@ let prefs = store.get('prefs', { mode: 'end', timer: true });
 let notes = store.get('notes', {});
 let tick = 0, last = 0;
 const save = () => store.set('session', S);
+/* ---------- postup žiaka: v zariadení a pod kódom v tabuľke ---------- */
+let st = store.get('postup', null);
+if (!st) { // počty pokusov a najlepšie výsledky z obdobia pred zavedením postupu
+  st = pg.merge({ q: Object.fromEntries(Object.entries(store.get('seen', {})).map(([k, n]) => [k, [n, -1, 0]])), best: store.get('best', {}) }, null);
+  store.set('postup', st);
+} else st = pg.merge(st, null);
+const saveSt = () => { st = pg.merge(st, store.get('postup', null)); store.set('postup', st); store.set('dirty', 1); };
+const levels = () => Object.fromEntries(Object.entries(SUBJECTS).flatMap(([s, x]) => Object.keys(x.topics).map(t => [`${s}/${t}`, pg.topic(st, POOL[`${s}/${t}`])])));
+const POOL = {}; for (const q of Object.values(QUESTIONS)) (POOL[`${q.subj}/${q.topic}`] ??= []).push(q);
+// Vyhodnotená úloha sa do postupu zapíše raz
+function record(id) {
+  if (S.rec?.[id] || isEmpty(S.ans[id])) return;
+  (S.rec ??= {})[id] = 1; st = pg.merge(st, store.get('postup', null));
+  pg.record(st, id, !isCorrect(QUESTIONS[id], S.ans[id]) ? 0 : hintUsed(id) ? 2 : 1); saveSt();
+}
+// cloud: '' zatiaľ nevieme, 'ok' uložené, 'off' skript v tabuľke postup ešte neukladá, 'err' bez spojenia
+let cloud = '', synced = 0, syncing = null;
+function sync(force = false, bye = false) {
+  const u = rep.user(); if (!u || (!force && !store.get('dirty', 0))) return Promise.resolve();
+  return syncing ??= (async () => {
+    const sent = JSON.stringify(st), r = await rep.api({ op: 'sync', kod: u.kod, nick: u.nick, stav: st }, bye);
+    if (rep.user()?.kod !== u.kod) return;
+    cloud = !r?.ok ? 'err' : r.stav ? 'ok' : 'off'; if (cloud !== 'ok') return;
+    synced = Date.now(); st = pg.merge(st, store.get('postup', null));
+    const same = JSON.stringify(st) === sent; st = pg.merge(st, r.stav); store.set('postup', st); if (same) store.set('dirty', 0);
+    if (JSON.stringify(st) !== sent && onHome()) home();
+  })().finally(() => { syncing = null; });
+}
+const onHome = () => !!$('.daily') && !dlg.open;
+const showKod = k => k.slice(0, 5) + '-' + k.slice(5);
+
 const pct = (a, b) => Math.round(a / b * 100);
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const plural = (n, a, b, c) => n === 1 ? a : n >= 2 && n <= 4 ? b : c;
-const answered = () => S.ids.filter(i => !isEmpty(S.ans[i])).length;
+const answered = (x = S) => x.ids.filter(i => !isEmpty(x.ans[i])).length;
 const daysLeft = () => { const n = new Date(); return Math.round((Date.UTC(2027, 2, 17) - Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5); };
 
 /* ---------- rozloženie stránky: bočné menu, sivý pás s nadpisom, obsah ---------- */
@@ -37,33 +69,50 @@ const learnTab = () => `<p class="muted">Krátke návody, ako riešiť jednotliv
   <div class="box rows"><span class="lab">Návody</span>${Object.keys(SUBJECTS).map(k => `<button data-a="learn" data-s="${k}"><span><b>${TABS[k]}</b><small>${LESSONS.filter(l => l.subj === k).length} krátkych návodov</small></span></button>`).join('')}</div>`;
 const testsTab = (k, best) => { const s = SUBJECTS[k]; return `<p class="muted">30 úloh, ${s.minutes} minút. ${s.info}.</p>
   <div class="box rows"><span class="lab">Testy</span><button data-a="random" data-s="${k}"><span><b>Náhodný test</b><small>${k === 'mat' ? '30 úloh rovnomerne zo všetkých tém' : '30 úloh v rovnakom zložení ako na monitore'}, prednostne nové</small></span></button>${MODEL[k].map((t, i) => row(k, i, best[t.id])).join('')}</div>
-  <details class="plus"><summary>Precvičiť jednu tému</summary><p class="muted">10 náhodných úloh, prednostne nové, bez časového limitu.</p>
-  <div class="chips">${Object.entries(s.topics).map(([t, n]) => `<button data-a="topic" data-s="${k}" data-t="${t}">${n}</button>`).join('')}</div></details>`; };
+  <h2>Mapa tém</h2><p class="muted">Ťukni na tému a dostaneš z nej 10 úloh bez časového limitu. Farba ukazuje, ako ti ide.</p>
+  <div class="map">${Object.entries(s.topics).map(([t, n]) => { const x = pg.topic(st, POOL[`${k}/${t}`]); return `<button data-a="topic" data-s="${k}" data-t="${t}" class="l${x.level}"><b>${n.replace('pravdepodobnosť', 'pravde&shy;podobnosť')}</b><span>${pg.LEVELS[x.level]}</span>${x.n ? `<small>${x.ok} z ${x.n} správne</small>` : ''}</button>`; }).join('')}</div>
+  <details class="plus"><summary>Kedy sa téma vyfarbí</summary><p>Ráta sa posledných 15 rôznych úloh z témy.</p><p><b>Ide mi to</b>: aspoň 5 úloh, polovica správne. <b>Ovládam</b>: aspoň 10 úloh, 80 % správne. Úlohy vyriešené s nápovedou sa medzi správne nerátajú.</p></details>`; };
 const row = (k, i, best) => `<button data-a="model" data-s="${k}" data-i="${i}"><span><b>Vzorový test ${i + 1}</b><small>${best !== undefined ? `Najlepší výsledok ${best} z 30` : 'Zatiaľ nevypracovaný'}</small></span></button>`;
+// Denná päťka neruší rozpracovaný test: ten počká odložený, kým sa päťka neskončí
+const regular = () => S && !S.done && !S.daily ? S : store.get('parked', null)?.S ?? null;
+function unpark() { const p = store.get('parked', null); store.set('parked', null); S = p?.S ?? null; notes = p?.notes ?? {}; cur = null; save(); store.set('notes', notes); resetTools(); }
+function dailyCard() {
+  const t = pg.dayNo(), n = st.days[t] ?? 0, done = st.d5[t], run = S?.daily === t && !S.done, s = pg.streak(st), left = pg.GOAL - n;
+  const week = Array.from({ length: 7 }, (_, i) => t - 6 + i), on = week.filter(d => (st.days[d] ?? 0) >= pg.GOAL).length;
+  return `<div class="card box daily"><span class="lab">Denná päťka</span>
+  <div class="row"><div class="grow">${run ? `<b>Rozrobená</b><br><span class="muted">Zodpovedané ${answered()} z ${S.ids.length}</span>` : done !== undefined ? `<b>Dnešná päťka je hotová</b><br><span class="muted">Správne ${done} z 5</span>` : `<b>5 úloh, asi 5 minút</b><br><span class="muted">${Object.values(st.q).some(x => x[1] >= 0) ? 'Hlavne z tém, ktoré ti idú najmenej' : 'Z rôznych tém matematiky a slovenčiny'}</span>`}</div>
+  <button class="${done === undefined || run ? 'primary' : ''}" data-a="daily">${run ? 'Pokračovať' : done === undefined ? 'Začať' : 'Dať si ďalšiu'}</button></div>
+  <div class="week" role="img" aria-label="Posledných 7 dní: cvičenie ${on} ${plural(on, 'deň', 'dni', 'dní')}">${week.map(d => `<i class="${(st.days[d] ?? 0) >= pg.GOAL ? 'on' : ''} ${d === t ? 'now' : ''}"><small>${['Ne', 'Po', 'Ut', 'St', 'Št', 'Pi', 'So'][(d + 4) % 7]}</small></i>`).join('')}</div>
+  <p>${s ? `Séria: <b>${s} ${plural(s, 'deň', 'dni', 'dní')}</b>. ` : ''}<span class="muted">${left > 0 ? `Ešte ${left} ${plural(left, 'úloha', 'úlohy', 'úloh')} a dnešok sa zaráta do série.` : 'Dnešok je zarátaný.'} Jeden voľný deň za týždeň sériu nepreruší.</span></p></div>`;
+}
 function home() {
   stopTimer(); hideTools(); app.className = '';
-  const best = store.get('best', {}), d = daysLeft();
+  if (store.get('parked', null) && (!S || S.done || (S.daily && S.daily !== pg.dayNo()))) unpark();
+  const best = st.best, R = regular(), d = daysLeft();
   const tab = TABS[prefs.tab] ? prefs.tab : 'mat', sw = attr => Object.entries(TABS).map(([k, n]) => `<button data-a="tab" data-t="${k}" ${attr(k)}>${n}</button>`);
   app.innerHTML = page(sw(k => k === tab ? 'aria-current="true"' : ''), `
   <p class="over">Školský rok 2026/2027</p><h1>Monitor 9</h1>
   <p>Cvičné testy v štýle Testovania 9. Vyber si test, vypracuj ho a pri každej úlohe si pozri vysvetlenie. Stačí ti mobil: papier na výpočty aj kalkulačku máš priamo v teste.</p>`, `
   ${d > 0 ? `<div class="date"><div><b>17.3.</b>2027 st</div><p><b>Testovanie 9 – matematika a slovenčina</b><br>${plural(d, 'Zostáva', 'Zostávajú', 'Zostáva')} ${d} ${plural(d, 'deň', 'dni', 'dní')}</p></div>` : ''}
-  ${S && !S.done ? `<div class="card box row"><span class="lab">Rozpracované</span><div class="grow"><b>${S.title}</b><br><span class="muted">Zodpovedané ${answered()} z ${S.ids.length}</span></div><div class="row"><button data-a="cancel">Zrušiť</button><button class="primary" data-a="resume">Pokračovať</button></div></div>` : ''}
+  ${dailyCard()}
+  ${R ? `<div class="card box row"><span class="lab">Rozpracované</span><div class="grow"><b>${R.title}</b><br><span class="muted">Zodpovedané ${answered(R)} z ${R.ids.length}</span></div><div class="row"><button data-a="cancel">Zrušiť</button><button class="primary" data-a="resume">Pokračovať</button></div></div>` : ''}
   <div class="tabs" role="tablist" aria-label="Sekcie">${sw(k => `role="tab" id="t-${k}" aria-controls="panel" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}"`).join('')}</div>
   <section id="panel" role="tabpanel" aria-labelledby="t-${tab}">${tab === 'ucivo' ? learnTab() : testsTab(tab, best)}</section>
   <footer class="muted">
     <p>Úlohy sú pôvodné a cvičné. Stránka nie je oficiálnym webom NIVaM ani Testovania 9. Oficiálne testy z minulých rokov nájdeš na <a href="https://www2.nucem.sk/sk/merania/narodne-merania/testovanie-9">stránke NIVaM</a>.</p>
-    <p>Cvičíš ako <b>${esc(rep.user().nick)}</b>. <a href="#/prezyvka">Zmeniť prezývku</a></p><p>Odpovede, výsledky a nahlásené chyby sa posielajú autorovi stránky. <a href="#/prezyvka">Čo sa posiela</a></p>
+    <p>Cvičíš ako <b>${esc(rep.user().nick)}</b>. <a href="#/prezyvka">Prezývka a kód na iné zariadenie</a></p><p>Odpovede, výsledky a nahlásené chyby sa posielajú autorovi stránky. <a href="#/prezyvka">Čo sa posiela</a></p>
   </footer>`);
 }
 
 function cancel() {
+  if (S?.daily && !S.done) { store.set('parked', null); dlg.close(); return home(); }
   cur = null;
   S = null; notes = {}; save(); store.set('notes', notes); resetTools(); dlg.close(); home();
 }
 // Okno pred každým testom: spôsob vyhodnotenia a meranie času. Naposledy zvolené možnosti sú predvyplnené.
 let next = null;
 const hintOf = id => { const [f, n] = id.split('-'); return (HM[f] ?? HS[f])[n - 1]; };
+const open = () => { const R = regular() ?? (S && !S.done ? S : null); return R && answered(R) ? R : null; };
 function ask(o) {
   next = o; const n = o.ids.length;
   openDlg(`<h3>${o.title}</h3><p class="muted">${n} ${plural(n, 'úloha', 'úlohy', 'úloh')}${o.limit ? `, ${o.limit / 60} minút` : ', bez časového limitu'}</p>
@@ -73,11 +122,12 @@ function ask(o) {
   </div>
   ${o.limit ? `<label class="opt sep"><input type="checkbox" id="timer" ${prefs.timer ? 'checked' : ''}><span>Merať čas <span class="muted">– po uplynutí limitu sa test sám ukončí</span></span></label>` : ''}
   <label class="opt sep"><input type="checkbox" id="hints" ${prefs.hints ? 'checked' : ''}><span>Tréning s nápovedami <span class="muted">– pri každej úlohe si môžeš ukázať krátku nápovedu. Výsledok sa neráta medzi najlepšie.</span></span></label>
-  ${S && !S.done && answered() ? `<p class="trap"><b>Pozor!</b> Máš rozpracované: ${S.title}. Keď začneš nový test, rozpracovaný sa zahodí.</p>` : ''}
+  ${open() ? `<p class="trap"><b>Pozor!</b> Máš rozpracované: ${open().title}. Keď začneš nový test, rozpracovaný sa zahodí.</p>` : ''}
   <div class="nav"><button data-a="close">Späť</button><button class="primary" data-a="begin">Začať</button></div>`);
 }
 function start(o) {
-  S = { ans: {}, flag: {}, chk: {}, i: 0, elapsed: 0, limit: 0, mode: prefs.mode, timed: false, done: false, ...o };
+  if (o.daily) { if (S && !S.done && !S.daily) store.set('parked', { S, notes }); } else store.set('parked', null);
+  S = { ans: {}, flag: {}, chk: {}, i: 0, elapsed: 0, limit: 0, mode: prefs.mode, timed: false, done: false, lv: Object.fromEntries(Object.entries(levels()).map(([k, x]) => [k, x.level])), ...o };
   notes = {}; store.set('notes', notes); resetTools();
   save(); go('test');
 }
@@ -106,7 +156,14 @@ function report(bye = false) {
   if (any || !bye) save(); // pri skrytí bez novej odpovede neprepisuj test z inej karty
   rep.flush(bye);
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { report(true); since = 0; } else { if (cur) since = Date.now(); rep.flush(); } });
+let today = pg.dayNo();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { report(true); since = 0; sync(false, true); return; }
+  if (cur) since = Date.now(); rep.flush();
+  if (Date.now() - synced > 6e5) sync(cloud === 'ok');
+  if (today !== pg.dayNo()) { today = pg.dayNo(); if (onHome()) home(); }
+});
+addEventListener('online', () => sync());
 
 /* ---------- nahlásenie chyby v úlohe ---------- */
 const bugBtn = id => `<p class="bug"><button data-a="bug" data-q="${id}">Nahlásiť chybu v úlohe</button></p>`;
@@ -179,7 +236,7 @@ function test() {
       ${input(q, locked)}
       <div id="sol">${locked ? solution(q) : ''}</div>
       ${S.mode === 'each' && !locked ? `<p><button class="primary" id="chk" data-a="check" ${isEmpty(S.ans[q.id]) ? 'disabled' : ''}>Skontrolovať</button></p>` : ''}
-      <div class="nav"><button data-a="prev" ${S.i ? '' : 'disabled'}>Späť</button><button class="${S.mode === 'end' || locked ? 'primary' : ''}" data-a="${end ? 'finish' : 'next'}">${end ? 'Ukončiť test' : 'Ďalej'}</button></div>
+      <div class="nav"><button data-a="prev" ${S.i ? '' : 'disabled'}>Späť</button><button class="${S.mode === 'end' || locked ? 'primary' : ''}" data-a="${end ? 'finish' : 'next'}">${end ? (S.daily ? 'Hotovo' : 'Ukončiť test') : 'Ďalej'}</button></div>
       ${bugBtn(q.id)}
     </section>
   </div>`;
@@ -210,9 +267,11 @@ const listHtml = () => `<h3>Prehľad úloh</h3><div class="grid">${S.ids.map((id
 function finish() {
   stopTimer(); S.done = true; report(); cur = null; since = 0;
   const ok = S.ids.filter(i => isCorrect(QUESTIONS[i], S.ans[i])).length;
-  if (S.test && !S.hints) { const b = store.get('best', {}); b[S.test] = Math.max(b[S.test] ?? 0, ok); store.set('best', b); }
-  // Koľkokrát žiak úlohu zodpovedal – náhodný výber uprednostní nové úlohy
-  const seen = store.get('seen', {}); for (const i of S.ids) if (!isEmpty(S.ans[i])) seen[i] = (seen[i] ?? 0) + 1; store.set('seen', seen);
+  S.ids.forEach(record);
+  if (S.test && !S.hints) st.best[S.test] = Math.max(st.best[S.test] ?? 0, ok);
+  if (S.daily && answered()) st.d5[S.daily] = Math.max(st.d5[S.daily] ?? 0, ok);
+  saveSt(); sync();
+  S.up = Object.entries(levels()).filter(([k, x]) => x.level > (S.lv?.[k] ?? 3) && x.level > 1).map(([k, x]) => [k, x.level]);
   save(); go('vysledok');
 }
 
@@ -240,16 +299,62 @@ function learn(subj, id) {
   <div class="nav">${nb(all[i - 1], '← Predošlé')}${nb(all[i + 1], 'Ďalšie →')}</div></article>`);
 }
 
-/* ---------- prezývka (povinná, bez nej sa nič iné neotvorí) ---------- */
+/* ---------- prezývka (povinná, bez nej sa nič iné neotvorí) a kód na iné zariadenie ---------- */
 function nickPage() {
   stopTimer(); hideTools(); app.className = '';
   const u = rep.user();
-  app.innerHTML = page([], `${u ? crumbs(['Prezývka']) : ''}<h1>${u ? 'Zmeniť prezývku' : 'Vyber si prezývku'}</h1><p>${u ? 'Nová prezývka bude platiť pre ďalšie odpovede.' : 'Bez prihlásenia a hesla. Stačí prezývka a môžeš začať cvičiť.'}</p>`, `
+  app.innerHTML = page([], `${u ? crumbs(['Prezývka a kód']) : ''}<h1>${u ? 'Prezývka a kód' : 'Vyber si prezývku'}</h1><p>${u ? 'Kódom si prenesieš postup na iný mobil alebo počítač.' : 'Bez prihlásenia a hesla. Stačí prezývka a môžeš začať cvičiť.'}</p>`, `
+  ${u ? `<div class="card stack kod"><p><b>Tvoj kód</b></p><output>${showKod(u.kod)}</output><p id="kstate" class="muted" role="status"></p>
+  <div class="row"><button data-a="copykod">Kopírovať kód</button></div>
+  <label>Poslať kód na e-mail (nepovinné)<span class="ans wide"><input id="kmail" type="email" inputmode="email" maxlength="100" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="môže byť aj rodičov"></span></label>
+  <div class="row"><button data-a="mail">Poslať</button></div><p id="kmsg" role="status"></p>
+  <p class="muted">E-mail príde z adresy autora stránky. Do tabuľky sa tvoja adresa nezapíše. Kód nikomu nedávaj, otvorí tvoj postup.</p></div>
+  <p><a href="#/kod">Mám kód z iného zariadenia</a></p>` : ''}
   <div class="card stack"><label>Prezývka<span class="ans wide"><input id="znick" maxlength="20" autocomplete="off" autocapitalize="words" spellcheck="false" aria-describedby="nickinfo" value="${esc(u?.nick ?? '')}"></span></label>
   <p id="zmsg" role="status"></p>
   <p class="muted" id="nickinfo">Nepíš celé meno, e-mail ani telefón.</p>
   <div class="row">${u ? '<button data-a="home">Zrušiť</button>' : ''}<button class="primary" data-a="nick">${u ? 'Uložiť' : 'Začať'}</button></div></div>
-  <div class="card"><p><b>Čo sa posiela autorovi stránky</b></p><p>Do jeho Google tabuľky sa zapíše prezývka, tvoje odpovede a výsledky, otvorené návody, nahlásené chyby, čas, typ zariadenia, veľkosť displeja, prehliadač a náhodný kód zariadenia. Poznámky z papiera sa neposielajú.</p></div>`);
+  ${u ? '' : '<p><a href="#/kod">Už mám kód z iného zariadenia</a></p>'}
+  <div class="card"><p><b>Čo sa posiela autorovi stránky</b></p><p>Do jeho Google tabuľky sa zapíše prezývka, tvoje odpovede a výsledky, postup pod tvojím kódom, otvorené návody, nahlásené chyby, čas, typ zariadenia, veľkosť displeja, prehliadač a náhodný kód zariadenia. Poznámky z papiera sa neposielajú.</p></div>`);
+  if (u) { kodState(); sync(true).then(kodState); }
+}
+function kodState() {
+  const e = $('#kstate'); if (!e) return;
+  e.textContent = { '': 'Ukladám postup…', ok: 'Postup je uložený aj mimo tohto zariadenia.', off: 'Prenos na iné zariadenie zatiaľ nie je zapnutý. Postup je uložený iba v tomto zariadení.', err: 'Nepodarilo sa spojiť. Postup je zatiaľ iba v tomto zariadení, uloží sa neskôr.' }[cloud];
+  document.querySelectorAll('[data-a=mail],#kmail').forEach(x => { x.disabled = cloud === 'off'; });
+}
+async function copyKod(d, b) {
+  try { await navigator.clipboard.writeText(showKod(rep.user().kod)); b.textContent = 'Skopírované'; } catch { getSelection().selectAllChildren($('.kod output')); b.textContent = 'Kód je označený'; }
+}
+let sending = false; // počas odosielania sa ďalšie ťuknutie neráta
+async function sendMail() {
+  const m = $('#kmsg'), mail = $('#kmail').value.trim(); if (sending || cloud === 'off') return;
+  if (!/^[\w.%+-]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(mail)) { m.textContent = 'Skontroluj e-mailovú adresu.'; return $('#kmail').focus(); }
+  sending = true; m.textContent = 'Posielam…';
+  // Kód musí byť v tabuľke skôr, než sa pošle
+  if (cloud !== 'ok') await sync(true);
+  const r = cloud === 'ok' ? await rep.api({ op: 'mail', kod: rep.user().kod, mail }) : null; sending = false;
+  m.textContent = r?.ok ? 'E-mail s kódom je odoslaný. Ak ho nevidíš, pozri aj nevyžiadanú poštu.' : r?.error === 'adresa' ? 'Skontroluj e-mailovú adresu.' : r?.error === 'limit' ? 'Dnes sa už viac e-mailov poslať nedá. Kód si skopíruj alebo odpíš.' : 'E-mail sa nepodarilo odoslať. Kód si skopíruj alebo odpíš.';
+}
+function kodPage(k = '') {
+  stopTimer(); hideTools(); app.className = '';
+  app.innerHTML = page([], `<p class="crumbs">${rep.user() ? '<a href="#/prezyvka">Prezývka a kód</a>' : '<a href="#/">Späť na prezývku</a>'}</p><h1>Načítať postup</h1><p>Zadaj kód z druhého zariadenia. Nájdeš ho tam v menu pod Prezývka a kód.</p>`, `
+  <div class="card stack"><label>Kód<span class="ans wide"><input id="kin" maxlength="14" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="XXXXX-XXXXX" value="${esc(k.slice(0, 14))}"></span></label>
+  <p id="kmsg" role="status"></p>
+  ${Object.keys(st.q).length ? '<p class="muted">Postup z tohto zariadenia sa spojí s postupom pod kódom. Zadaj preto iba svoj kód.</p>' : ''}
+  <div class="row"><button class="primary" data-a="kod">Načítať postup</button></div></div>`);
+}
+async function loadKod() {
+  const m = $('#kmsg'), kod = $('#kin').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (sending) return;
+  if (kod.length !== 10) { m.textContent = 'Kód má 10 znakov.'; return $('#kin').focus(); }
+  sending = true; m.textContent = 'Hľadám…';
+  const r = await rep.api({ op: 'load', kod }); sending = false;
+  if (!m.isConnected) return; // žiak medzitým odišiel na inú stránku
+  if (!r?.ok) { m.textContent = 'Nepodarilo sa spojiť. Skús to ešte raz.'; return; }
+  if (!('stav' in r)) { m.textContent = 'Prenos na iné zariadenie zatiaľ nie je zapnutý.'; return; }
+  if (!r.stav) { m.textContent = 'Taký kód sme nenašli. Skontroluj ho.'; return $('#kin').focus(); }
+  st = pg.merge(st, r.stav); saveSt(); rep.setNick(r.nick || rep.user()?.nick || 'Žiak', kod); cloud = ''; go('');
+  Promise.resolve(syncing).then(() => sync(true));
 }
 function saveNick() {
   const n = $('#znick').value.replace(/\s+/g, ' ').trim(), bad = n.length < 2 ? 'Prezývka musí mať aspoň 2 znaky.' : /@|\d{7}/.test(n.replace(/ /g, '')) ? 'Nepíš e-mail ani telefón, stačí prezývka.' : '';
@@ -266,9 +371,11 @@ function result() {
   const many = Object.keys(T).length > 1;
   app.innerHTML = page([sec('skore', 'Výsledok'), many ? sec('temy', 'Podľa tém') : '', sec('riesenia', 'Riešenia')], `${crumbs(['Výsledok'])}<p class="over">Výsledok</p><h1>${S.title}</h1>`, `
   <div class="card tone" id="s-skore"><div class="score">${good.length} z ${n}</div><p>Úspešnosť ${pct(good.length, n)} %${S.timed ? ` · čas ${mmss(S.elapsed)}` : ''}</p>
-  ${S.hints ? `<p>Tréning s nápovedami, použité: <b>${Object.keys(S.hint ?? {}).length}</b></p>` : ''}
+  ${S.daily ? `<p>Séria: <b>${pg.streak(st)} ${plural(pg.streak(st), 'deň', 'dni', 'dní')}</b></p>` : ''}
+  ${(S.up ?? []).map(([k, l]) => { const [a, b] = k.split('/'); return `<p class="up"><b>${SUBJECTS[a].topics[b]}</b>: ${pg.LEVELS[l].toLowerCase()}</p>`; }).join('')}
+  ${S.hints && (!S.daily || Object.keys(S.hint ?? {}).length) ? `<p>Tréning s nápovedami, použité: <b>${Object.keys(S.hint ?? {}).length}</b></p>` : ''}
   ${S.test ? '<p class="muted">NIVaM zostavuje testy tak, aby priemerná úspešnosť bola 50 – 60 %.</p>' : ''}
-  <div class="row">${good.length < n ? '<button class="primary" data-a="retry">Zopakovať chybné</button>' : ''}${S.lesson ? `<button data-a="lesson" data-s="${S.lesson.split('/')[0]}" data-l="${S.lesson.split('/')[1]}">Späť na návod</button>` : ''}<button data-a="home">Späť na výber</button></div></div>
+  <div class="row">${good.length < n && !S.daily ? '<button class="primary" data-a="retry">Zopakovať chybné</button>' : ''}${S.lesson ? `<button data-a="lesson" data-s="${S.lesson.split('/')[0]}" data-l="${S.lesson.split('/')[1]}">Späť na návod</button>` : ''}<button data-a="home">Späť na výber</button></div></div>
   ${many ? `<h2 id="s-temy">Úspešnosť podľa tém</h2><div class="card">${Object.values(T).sort((a, b) => a.ok / a.n - b.ok / b.n).map(t => `<div class="meter"><span>${t.name}</span><span>${t.ok} z ${t.n}</span><div><i style="width:${pct(t.ok, t.n)}%"></i></div></div>`).join('')}</div>` : ''}
   <h2 id="s-riesenia">Riešenia</h2>
   <label class="opt"><input type="checkbox" id="only"><span>Zobraziť iba chybné</span></label>
@@ -288,7 +395,7 @@ function render() {
   if (location.hash !== '#/test' && cur) { report(); cur = null; since = 0; }
   const r = location.hash.slice(2);
   const [p, s, l] = r.split('/');
-  !rep.user() ? nickPage() : p === 'ucivo' ? learn(s, l) : p === 'prezyvka' ? nickPage() : r === 'test' ? test() : r === 'vysledok' ? result() : home(); scrollTo(0, 0);
+  p === 'kod' ? kodPage(s) : !rep.user() ? nickPage() : p === 'ucivo' ? learn(s, l) : p === 'prezyvka' ? nickPage() : r === 'test' ? test() : r === 'vysledok' ? result() : home(); scrollTo(0, 0);
   $('#top').hidden = app.classList.contains('run');
   const here = p === 'ucivo' ? `#/ucivo/${s}` : '#/';
   document.querySelectorAll('#nav a').forEach(a => a.getAttribute('href') === here ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
@@ -301,16 +408,18 @@ const act = {
   tab: d => { prefs.tab = d.t; store.set('prefs', prefs); const y = scrollY; home(); scrollTo(0, y); $('#t-' + d.t).focus({ preventScroll: true }); },
   sec: d => $('#s-' + d.t).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }),
   begin: () => { const o = next; dlg.close(); start({ ...o, mode: prefs.mode, timed: !!o.limit && prefs.timer, hints: !!prefs.hints }); },
-  home: () => go(''), resume: () => go('test'), close: () => dlg.close(),
-  cancel: () => openDlg(`<h3>Zrušiť rozpracovaný test?</h3><p>${S.title}: tvoje odpovede a poznámky sa vymažú a test sa nevyhodnotí.</p><div class="nav"><button data-a="close">Ponechať</button><button class="primary" data-a="drop">Zrušiť test</button></div>`), drop: cancel,
-  random: d => { const s = SUBJECTS[d.s]; ask({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – náhodný test`, ids: compose(d.s, QUESTIONS, s.topics, store.get('seen', {})), limit: s.minutes * 60 }); },
+  home: () => go(''), resume: () => { if (S?.daily && !S.done && location.hash.slice(2) === '') unpark(); go('test'); },
+  daily: () => { const t = pg.dayNo(); if (S?.daily === t && !S.done) return go('test'); start({ title: 'Denná päťka', daily: t, ids: pg.daily(st, QUESTIONS, CONTEXTS), mode: 'each', hints: true }); },
+  kod: loadKod, copykod: copyKod, mail: sendMail, close: () => dlg.close(),
+  cancel: () => openDlg(`<h3>Zrušiť rozpracovaný test?</h3><p>${regular().title}: tvoje odpovede a poznámky sa vymažú a test sa nevyhodnotí.</p><div class="nav"><button data-a="close">Ponechať</button><button class="primary" data-a="drop">Zrušiť test</button></div>`), drop: cancel,
+  random: d => { const s = SUBJECTS[d.s]; ask({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – náhodný test`, ids: compose(d.s, QUESTIONS, s.topics, pg.seen(st)), limit: s.minutes * 60 }); },
   model: d => { const t = MODEL[d.s][d.i]; ask({ title: `${d.s === 'mat' ? 'Matematika' : 'Slovenčina'} – vzorový test ${+d.i + 1}`, test: t.id, ids: t.ids, limit: SUBJECTS[d.s].minutes * 60 }); },
-  topic: d => { const s = SUBJECTS[d.s]; ask({ title: s.topics[d.t], ids: pick(Object.values(QUESTIONS).filter(q => q.subj === d.s && q.topic === d.t), 10, store.get('seen', {})).map(q => q.id) }); },
+  topic: d => { const s = SUBJECTS[d.s]; ask({ title: s.topics[d.t], ids: pick(Object.values(QUESTIONS).filter(q => q.subj === d.s && q.topic === d.t), 10, pg.seen(st)).map(q => q.id) }); },
   nick: saveNick,
   hint: toggleHint,
   bug: d => bugDlg(d.q), sendbug: d => sendBug(d.q),
   learn: d => go('ucivo/' + d.s), lesson: d => go(`ucivo/${d.s}/${d.l}`), result: () => go('vysledok'),
-  practice: d => { if (S && !S.done && answered() && !confirm(`Máš rozpracované: ${S.title}. Začať precvičovanie a rozpracované zahodiť?`)) return; const l = LESSONS.find(x => x.subj === d.s && x.id === d.l); start({ title: l.title, ids: pick(l.ids.map(i => QUESTIONS[i]), 10, store.get('seen', {})).map(q => q.id), mode: 'each', hints: true, lesson: `${d.s}/${d.l}` }); },
+  practice: d => { if (open() && !confirm(`Máš rozpracované: ${open().title}. Začať precvičovanie a rozpracované zahodiť?`)) return; const l = LESSONS.find(x => x.subj === d.s && x.id === d.l); start({ title: l.title, ids: pick(l.ids.map(i => QUESTIONS[i]), 10, pg.seen(st)).map(q => q.id), mode: 'each', hints: true, lesson: `${d.s}/${d.l}` }); },
   retry: () => { const ids = S.ids.filter(i => !isCorrect(QUESTIONS[i], S.ans[i])); ask({ title: 'Opakovanie chýb', ids }); },
   pick: d => {
     const q = QUESTIONS[S.ids[S.i]]; S.ans[q.id] = +d.i; save();
@@ -318,11 +427,11 @@ const act = {
     changed();
   },
   sign: () => { const e = $('#in'), v = e.value.trim(); e.value = /^[-−]/.test(v) ? v.slice(1) : '-' + v; e.dispatchEvent(new Event('input', { bubbles: true })); e.focus(); },
-  check: () => { const id = S.ids[S.i]; if (isEmpty(S.ans[id])) return; spend(); S.chk[id] = true; report(); const y = scrollY, c = $('.ctx .body')?.scrollTop, o = $('.ctx')?.open; test(); if (c !== undefined) { $('.ctx').open = o; $('.ctx .body').scrollTop = c; } scrollTo(0, y); $('#sol').scrollIntoView({ block: 'nearest' }); },
+  check: () => { const id = S.ids[S.i]; if (isEmpty(S.ans[id])) return; spend(); S.chk[id] = true; record(id); report(); const y = scrollY, c = $('.ctx .body')?.scrollTop, o = $('.ctx')?.open; test(); if (c !== undefined) { $('.ctx').open = o; $('.ctx .body').scrollTop = c; } scrollTo(0, y); $('#sol').scrollIntoView({ block: 'nearest' }); },
   prev: () => move(S.i - 1), next: () => move(S.i + 1), jump: d => { dlg.close(); move(+d.i); },
   flag: (d, b) => { const id = S.ids[S.i]; S.flag[id] = !S.flag[id]; save(); b.setAttribute('aria-pressed', S.flag[id]); },
   list: () => openDlg(listHtml()),
-  finish: () => { const m = S.ids.length - answered(); dlg.close(); openDlg(`<h3>Ukončiť test?</h3><p>${m ? `Bez odpovede ${plural(m, 'zostáva', 'zostávajú', 'zostáva')} ${m} ${plural(m, 'úloha', 'úlohy', 'úloh')}.` : 'Všetky úlohy máš zodpovedané.'} Po ukončení uvidíš výsledok a riešenia.</p><div class="nav"><button data-a="close">Pokračovať v teste</button><button class="primary" data-a="done">Ukončiť</button></div>`); },
+  finish: () => { const m = S.ids.length - answered(); dlg.close(); if (S.daily && !m) return finish(); openDlg(`<h3>Ukončiť test?</h3><p>${m ? `Bez odpovede ${plural(m, 'zostáva', 'zostávajú', 'zostáva')} ${m} ${plural(m, 'úloha', 'úlohy', 'úloh')}.` : 'Všetky úlohy máš zodpovedané.'} Po ukončení uvidíš výsledok a riešenia.</p><div class="nav"><button data-a="close">Pokračovať v teste</button><button class="primary" data-a="done">Ukončiť</button></div>`); },
   done: () => { dlg.close(); finish(); }
 };
 function changed() { const c = $('#chk'); if (c) c.disabled = isEmpty(S.ans[S.ids[S.i]]); const p = $('.prog i'); if (p) p.style.width = pct(answered(), S.ids.length) + '%'; }
@@ -330,6 +439,8 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('input', e => { if (e.target.id === 'in') { S.ans[S.ids[S.i]] = e.target.value; save(); changed(); } });
 document.addEventListener('keydown', e => {
   if (e.target.role === 'tab' && /^Arrow(Left|Right)$/.test(e.key)) { const k = Object.keys(TABS), i = k.indexOf(e.target.dataset.t) + (e.key === 'ArrowRight' ? 1 : -1); e.preventDefault(); return act.tab({ t: k[(i + k.length) % k.length] }); }
+  if (e.key === 'Enter' && e.target.id === 'kin') { e.preventDefault(); return loadKod(); }
+  if (e.key === 'Enter' && e.target.id === 'kmail') { e.preventDefault(); return sendMail(); }
   if (e.key === 'Enter' && e.target.id === 'znick') { e.preventDefault(); return saveNick(); }
   if (e.key === 'Enter' && e.target.id === 'in') { e.preventDefault(); $('#chk') ? act.check() : $('[data-a=next]')?.click(); } });
 document.addEventListener('change', e => {
@@ -346,4 +457,4 @@ initTools({
   insert: v => { const e = $('#in'); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.scrollIntoView({ block: 'center' }); }
 });
 render();
-rep.hello();
+rep.hello(); sync(true);
