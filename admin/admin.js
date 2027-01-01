@@ -1,14 +1,14 @@
 import { SUBJECTS, QUESTIONS, CONTEXTS } from '../data/index.js?v=10';
 import { answerText } from '../js/check.js';
 import { dayNo, topic, LEVELS } from '../js/progress.js?v=11';
-import { load, setBug } from './api.js?v=1';
-import * as m from './model.js?v=1';
+import { load, setBug, remove } from './api.js?v=2';
+import * as m from './model.js?v=2';
 
 const $ = s => document.querySelector(s), app = $('#app'), K = 'monitor9.admin';
 // Všetko, čo prišlo od žiakov, musí prejsť cez esc()
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const mem = { get: () => { try { return localStorage.getItem(K); } catch { return null; } }, set: v => { try { v ? localStorage.setItem(K, v) : localStorage.removeItem(K); } catch { /* bez ukladania */ } } };
-let key = mem.get(), D = null, S = [], at = 0, period = 30, msg = '', all = false;
+let key = mem.get(), D = null, S = [], at = 0, period = 30, msg = '', note = '', all = false, del = null;
 
 const pct = (a, b) => b ? Math.round(a / b * 100) + ' %' : '–';
 const pl = (n, a, b, c) => `${n} ${n === 1 ? a : n >= 2 && n <= 4 ? b : c}`;
@@ -67,10 +67,11 @@ function student(id) {
   ${tiles([[t.n, 'zodpovedané úlohy'], [pct(t.ok, t.n), 'úspešnosť'], [t.min, 'minúty cvičenia'], ...(r === null ? [] : [[r, 'séria dní']])])}
   ${chart(A)}
   <h2>Témy od najslabšej</h2>${G.length ? `<div class="card">${G.map(g => meter(topicName(g.k), g.ok, g.n, lvl(g.k))).join('')}</div>` : empty('Zatiaľ nič.')}
-  <h2>Testy a cvičenia</h2>${T.length ? T.slice(0, 50).map(x => { const L = s.answers.filter(a => a.key.startsWith(x.key + '/')).sort((a, b) => a.no - b.no); return `<details class="res"><summary><span class="n">${pct(x.ok, x.answered)}</span><span class="s">${esc(x.title)}</span></summary><p>${time(x.t0)} · správne ${x.ok} z ${x.answered}, úloh spolu ${x.n} · ${Math.round(x.sec / 60)} min · ${x.done ? 'dokončené' : 'nedokončené'}</p><p class="muted">Vyhodnotenie ${esc(x.mode)}</p><div class="tw"><table><tr><th>Úloha</th><th>Odpoveď žiaka</th><th>Správne</th></tr>${L.map(a => `<tr><td>${QUESTIONS[a.id] ? topicName(topicOf(a)) : ''}<br><span class="muted">č. ${a.no} · ${a.sec} s</span></td><td><span class="${a.ok ? 'vok' : 'vno'}">${a.ok ? '✓' : '✗'}</span> ${esc(a.a)}</td><td>${QUESTIONS[a.id] ? answerText(QUESTIONS[a.id]) : ''}</td></tr>`).join('')}</table></div></details>`; }).join('') : empty('Zatiaľ nič.')}
+  <h2>Testy a cvičenia</h2>${T.length ? T.slice(0, 50).map(x => { const L = s.answers.filter(a => a.key.startsWith(x.key + '/')).sort((a, b) => a.no - b.no); return `<details class="res"><summary><span class="n">${pct(x.ok, x.answered)}</span><span class="s">${esc(x.title)}</span></summary><p>${time(x.t0)} · správne ${x.ok} z ${x.answered}, úloh spolu ${x.n} · ${Math.round(x.sec / 60)} min · ${x.done ? 'dokončené' : 'nedokončené'}</p><p class="muted">Vyhodnotenie ${esc(x.mode)}</p><div class="tw"><table><tr><th>Úloha</th><th>Odpoveď žiaka</th><th>Správne</th></tr>${L.map(a => `<tr><td>${QUESTIONS[a.id] ? topicName(topicOf(a)) : ''}<br><span class="muted">č. ${a.no} · ${a.sec} s</span></td><td><span class="${a.ok ? 'vok' : 'vno'}">${a.ok ? '✓' : '✗'}</span> ${esc(a.a)}</td><td>${QUESTIONS[a.id] ? answerText(QUESTIONS[a.id]) : ''}</td></tr>`).join('')}</table></div><button class="danger" data-del="test" data-id="${esc(x.key)}" data-dev="${esc(x.dev)}">Zmazať tento test</button></details>`; }).join('') : empty('Zatiaľ nič.')}
   <h2>Čo ešte nevie (${W.length})</h2>${W.length ? `<p class="muted">Úlohy, pri ktorých bola posledná odpoveď nesprávna.</p>${W.slice(0, 40).map(g => qRow(g.k, `✗ ${g.n - g.ok}×`, 'vno', given(g.list))).join('')}${W.length > 40 ? empty(`Zobrazených je prvých 40 z ${W.length}.`) : ''}` : empty('Žiadne nevyriešené chyby.')}
   <h2>Otvorené návody</h2>${inP(s.lessons).length ? `<ul>${inP(s.lessons).slice(0, 30).map(l => `<li>${esc(l.title)} <span class="muted">${time(l.t)}</span></li>`).join('')}</ul>` : empty('Zatiaľ nič.')}
-  <h2>Zariadenia a kód</h2><div class="card">${s.kod ? `<p>Kód na prenos postupu: <b>${esc(s.kod.slice(0, 5))}-${esc(s.kod.slice(5))}</b></p>` : ''}${Object.values(s.devices).map(d => `<p>${esc(d.device)}, ${esc(d.browser)}, displej ${esc(d.screen)}<br><span class="muted">naposledy ${time(d.t)}</span></p>`).join('')}</div>`;
+  <h2>Zariadenia a kód</h2><div class="card">${s.kod ? `<p>Kód na prenos postupu: <b>${esc(s.kod.slice(0, 5))}-${esc(s.kod.slice(5))}</b></p>` : ''}${Object.values(s.devices).map(d => `<p>${esc(d.device)}, ${esc(d.browser)}, displej ${esc(d.screen)}<br><span class="muted">naposledy ${time(d.t)}</span></p>`).join('')}</div>
+  <p><button class="danger" data-del="ziak" data-id="${esc(s.id)}">Zmazať žiaka</button></p>`;
 }
 function questions() {
   const who = {}; for (const s of S) for (const a of s.answers) (who[a.id] ??= new Set()).add(s.id);
@@ -81,34 +82,64 @@ function questions() {
 function bugs() {
   const L = [...D.bugs].sort((a, b) => a.done - b.done || b.t - a.t);
   return `<h1>Nahlásené chyby</h1>${head('chyby')}${L.map(b => `<div class="card bugc ${b.done ? 'done' : ''}"><h3>${esc(b.why)}</h3><p class="muted">${esc(b.nick)} · ${time(b.t)} · ${esc(b.title)} · ${esc(b.device)}</p>${b.note ? `<p>„${esc(b.note)}“</p>` : ''}${b.a ? `<p>Odpoveď žiaka: <b>${esc(b.a)}</b></p>` : ''}
-  <details class="plus"><summary>Úloha ${esc(b.id)}</summary>${question(b.id)}</details><label class="opt"><input type="checkbox" data-bug="${esc(b.key)}" ${b.done ? 'checked' : ''}><span>Vybavené</span></label><p role="status" class="vno"></p></div>`).join('') || empty('Nikto zatiaľ nič nenahlásil.')}`;
+  <details class="plus"><summary>Úloha ${esc(b.id)}</summary>${question(b.id)}</details><label class="opt"><input type="checkbox" data-bug="${esc(b.key)}" ${b.done ? 'checked' : ''}><span>Vybavené</span></label><p role="status" class="vno"></p><button class="danger" data-del="chyba" data-id="${esc(b.key)}" data-dev="${esc(b.dev)}">Zmazať hlásenie</button></div>`).join('') || empty('Nikto zatiaľ nič nenahlásil.')}`;
 }
 const login = () => `<h1>Prehľad výsledkov</h1><div class="card stack" style="max-width:520px"><label>Prístupový kľúč<span class="ans wide"><input id="key" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false"></span></label><p id="lmsg" role="status">${msg}</p>
   <label class="opt"><input type="checkbox" id="keep" checked><span>Zapamätať v tomto prehliadači</span></label><div class="row"><button class="primary" data-do="login">Otvoriť</button></div>
   <p class="muted">Kľúč vypíše funkcia adminKluc v Apps Scripte tabuľky.</p></div>`;
+
+/* ---------- mazanie ---------- */
+const dlg = $('#dlg');
+function ask({ del: what, id, dev }) {
+  const undo = '<p class="muted">Vrátiť sa to dá iba v Google tabuľke cez Súbor → História verzií.</p>'; let title, text;
+  if (what === 'ziak') {
+    const s = S.find(x => x.id === id); if (!s) return;
+    del = { what, pairs: Object.values(s.pairs), kod: s.kod, done: `Žiak „${s.nick}“ je zmazaný.` }; title = `Zmazať žiaka „${esc(s.nick)}“?`;
+    text = `<p>Z tabuľky sa zmaže všetko, čo k nemu patrí, za celé obdobie:</p><ul><li>odpovede: ${s.answers.length}</li><li>testy a cvičenia: ${s.tests.length}</li><li>otvorené návody: ${s.lessons.length}</li><li>nahlásené chyby: ${s.bugs.length}</li><li>zariadenia${s.kod ? ' a postup uložený pod kódom' : ''}</li></ul><p>V jeho prehliadači postup ostane. Keď stránku znova otvorí, objaví sa tu opäť, ale bez zmazaných odpovedí.</p>`;
+  } else if (what === 'test') {
+    const x = D.tests.find(t => t.key === id && t.dev === dev); if (!x) return;
+    del = { what, id, dev, done: 'Test je zmazaný.' }; title = 'Zmazať test?';
+    text = `<p>${esc(x.title)}, ${esc(x.nick)}, ${time(x.t0)}. Zmaže sa aj s odpoveďami (${D.answers.filter(a => a.dev === dev && a.key.startsWith(id + '/')).length}).</p><p>Séria dní a mapa tém sa žiakovi nezmenia.</p>`;
+  } else {
+    const b = D.bugs.find(x => x.key === id && x.dev === dev); if (!b) return;
+    del = { what, id, dev, done: 'Hlásenie je zmazané.' }; title = 'Zmazať hlásenie?'; text = `<p>${esc(b.why)}, ${esc(b.nick)}, ${time(b.t)}.</p>`;
+  }
+  dlg.innerHTML = `<h2 id="dt">${title}</h2>${text}${undo}<p id="dmsg" class="vno" role="status"></p><div class="row"><button data-do="cancel" autofocus>Zrušiť</button><button class="danger full" data-do="erase">Zmazať</button></div>`;
+  dlg.showModal();
+}
+async function erase() {
+  const out = $('#dmsg'), b = $('[data-do=erase]'); if (busy) { out.textContent = 'Údaje sa práve načítavajú. Skús to o chvíľu.'; return; }
+  const { done, ...x } = del, k = key; busy = true; b.disabled = true; b.textContent = 'Mažem…'; out.textContent = '';
+  let err = ''; try { await remove(k, x); } catch (e) { err = { old: 'Mazanie potrebuje verziu 6 skriptu. Nasaď ju zo súboru zber/skript.gs.', key: 'Kľúč už neplatí. Odhlás sa a zadaj nový.' }[e.message] ?? 'Zmazanie sa nepodarilo potvrdiť. Zavri toto okno a klikni na Obnoviť, uvidíš, či prebehlo.'; }
+  busy = false; if (k !== key || !D) return;
+  if (err) { out.textContent = err; b.disabled = false; b.textContent = 'Zmazať'; return; }
+  D = m.remove(D, x); S = m.students(D); note = done; dlg.close();
+  if (x.what === 'ziak') history.replaceState(null, '', '#/');
+  render(true);
+}
 
 /* ---------- ovládanie ---------- */
 function render(top = true) {
   const [p, id] = location.hash.slice(2).split('/');
   let page; try { page = decodeURIComponent(id ?? ''); } catch { page = ''; }
   $('#tool').innerHTML = D ? '<button data-do="reload">Obnoviť</button><button data-do="logout">Odhlásiť</button>' : '';
-  app.innerHTML = `<div class="adm">${!key ? login() : !D ? `<p class="loading" role="status">${msg || 'Načítavam údaje z tabuľky…'}</p>${msg ? '<div class="row"><button class="primary" data-do="reload">Skúsiť znova</button><button data-do="logout">Zadať iný kľúč</button></div>' : ''}` : (p === 'ziak' ? student(page) : p === 'ulohy' ? questions() : p === 'chyby' ? bugs() : home()) + `<footer class="muted"><p>Údaje načítané ${time(at)}. ${esc(msg)}</p></footer>`}</div>`;
+  app.innerHTML = `<div class="adm">${!key ? login() : !D ? `<p class="loading" role="status">${msg || 'Načítavam údaje z tabuľky…'}</p>${msg ? '<div class="row"><button class="primary" data-do="reload">Skúsiť znova</button><button data-do="logout">Zadať iný kľúč</button></div>' : ''}` : (note ? `<p class="note" role="status">${esc(note)}</p>` : '') + (p === 'ziak' ? student(page) : p === 'ulohy' ? questions() : p === 'chyby' ? bugs() : home()) + `<footer class="muted"><p>Údaje načítané ${time(at)}. ${esc(msg)}</p></footer>`}</div>`;
   if (top) scrollTo(0, 0);
 }
-const WHY = { key: 'Kľúč nesedí. Skontroluj ho.', old: 'V tabuľke je staršia verzia skriptu. Nasaď verziu 5 zo súboru zber/skript.gs.', net: 'Údaje sa nepodarilo načítať. Skontroluj pripojenie a skús to znova.' };
+const WHY = { key: 'Kľúč nesedí. Skontroluj ho.', old: 'V tabuľke je staršia verzia skriptu. Nasaď verziu 6 zo súboru zber/skript.gs.', net: 'Údaje sa nepodarilo načítať. Skontroluj pripojenie a skús to znova.' };
 let busy = false;
 async function reload() {
-  if (busy || !key) return; busy = true; msg = ''; const b = $('[data-do=reload]'); if (D && b) { b.disabled = true; b.textContent = 'Načítavam…'; } else render();
+  if (busy || !key) return; busy = true; msg = ''; note = ''; const b = $('[data-do=reload]'); if (D && b) { b.disabled = true; b.textContent = 'Načítavam…'; } else render();
   const k = key;
   try { const d = await load(k); if (k === key) { D = d; D.answers = D.answers.filter(x => x.a !== ''); S = m.students(D); at = Date.now(); } }
   catch (e) { msg = WHY[e.message] ?? WHY.net; if (e.message === 'key') { key = null; mem.set(null); D = null; } }
   busy = false; render(false);
 }
 function enter() { const v = $('#key').value.trim(); if (!v) return $('#key').focus(); key = v; if ($('#keep').checked) mem.set(v); reload(); }
-const todo = { login: enter, reload, logout: () => { key = null; D = null; S = []; msg = ''; mem.set(null); location.hash = '#/'; render(); } };
+const todo = { login: enter, reload, erase, cancel: () => dlg.close(), logout: () => { key = null; D = null; S = []; msg = ''; mem.set(null); location.hash = '#/'; render(); } };
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
-  if (d.do) todo[d.do](); else if (d.go !== undefined) location.hash = '#/' + d.go; else if (d.per) { period = +d.per; render(false); $(`[data-per="${d.per}"]`).focus({ preventScroll: true }); } else if (d.say) b.closest('.card').querySelector('.read').textContent = d.say;
+  if (d.do) todo[d.do](); else if (d.del) ask(d); else if (d.go !== undefined) location.hash = '#/' + d.go; else if (d.per) { period = +d.per; render(false); $(`[data-per="${d.per}"]`).focus({ preventScroll: true }); } else if (d.say) b.closest('.card').querySelector('.read').textContent = d.say;
 });
 document.addEventListener('pointerover', e => { const b = e.target.closest?.('[data-say]'); if (b) b.closest('.card').querySelector('.read').textContent = b.dataset.say; });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'key') enter(); });
@@ -118,5 +149,5 @@ document.addEventListener('change', async e => {
   const b = D.bugs.find(x => x.key === c.dataset.bug), out = c.closest('.card').querySelector('[role=status]'); c.disabled = true; out.textContent = '';
   try { await setBug(key, b.key, c.checked); b.done = c.checked; render(false); } catch { c.checked = b.done; c.disabled = false; out.textContent = 'Zmenu sa nepodarilo uložiť. Skús to znova.'; }
 });
-addEventListener('hashchange', () => render());
+addEventListener('hashchange', () => { note = ''; if (dlg.open) dlg.close(); render(); });
 render(); reload();

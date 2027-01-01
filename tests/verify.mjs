@@ -174,6 +174,11 @@ for (const [k, S] of Object.entries(SUBJECTS)) {
   const P = (nick, kod) => ({ t: 9, nick, kod, device: 'iPhone', stav: full });
   assert.deepEqual(old([P('Ina', 'K2')]).map(s => s.kod).sort(), ['', '', 'K2']); assert.equal(old([P('Eva', 'K3')]).length, 4);
   const now = Date.now(); assert.deepEqual(m.byDay([an('d', 'x', now), an('d', 'x', now - 864e5, false), an('d', 'x', now - 9 * 864e5)], 3).map(x => [x.n, x.ok]), [[0, 0], [1, 0], [1, 1]]);
+  // mazanie: celý žiak so všetkými zariadeniami, jeden test, jedno hlásenie; ostatní ostanú
+  { const d = { devices: [dev('d1', 'Kubo', 'K1', 10), dev('d1', 'Kubko', 'K1', 4), dev('d2', 'Kubo', 'K1', 20), dev('d3', 'Kubo', '', 5)], answers: [an('d1', 'Kubko', 3), an('d2', 'Kubo', 21), { ...an('d2', 'Kubo', 22), key: 's/10' }, { ...an('d2', 'Kubo', 23), key: 's1/1' }, an('d3', 'Kubo', 6)], tests: [{ key: 's', dev: 'd2', nick: 'Kubo', t: 22 }, { key: 's', dev: 'd3', nick: 'Kubo', t: 6 }], lessons: [], bugs: [{ key: 'e1', dev: 'd3', nick: 'Kubo', t: 6 }, { key: 'e2', dev: 'd3', nick: 'Kubo', t: 6 }], progress: [P('Kubo', 'K1'), P('Ina', 'K2')] };
+    const s = m.students(d).find(x => x.id === 'K1'), z = m.remove(d, { what: 'ziak', pairs: Object.values(s.pairs), kod: s.kod });
+    assert.deepEqual([z.devices.length, z.answers.length, z.tests.length, z.bugs.length, z.progress.length], [1, 1, 1, 2, 1]); assert.deepEqual(m.students(z).map(x => x.id).sort(), ['K2', 'd3/Kubo']);
+    const t = m.remove(d, { what: 'test', id: 's', dev: 'd2' }); assert.deepEqual([t.answers.length, t.tests.length, t.progress.length], [3, 1, 2]); assert.deepEqual(m.remove(d, { what: 'chyba', id: 'e1', dev: 'd3' }).bugs.map(b => b.key), ['e2']); }
   assert.deepEqual(m.wrong([an('d', 'x', 1, false, 'B'), an('d', 'x', 1, false, 'C'), an('d', 'x', 1, false, 'C'), an('d', 'x', 1)]), [['C', 2], ['B', 1]]);
 }
 console.log('OK,', n, 'úloh');

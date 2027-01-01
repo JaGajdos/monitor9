@@ -12,7 +12,7 @@ const STLPCE = {
   'Zariadenia': ['Prvýkrát', 'Naposledy', 'Prezývka', 'Zariadenie', 'Prehliadač', 'Kód zariadenia', 'Displej', 'User agent', 'Kľúč', 'Kód žiaka'],
   'Postup': ['Naposledy', 'Prezývka', 'Kód', 'Vyriešené úlohy', 'Dni cvičenia', 'Zariadenie', 'Postup (JSON)']
 };
-const VERZIA = 5;
+const VERZIA = 6;
 const STRANKA = 'https://jagajdos.github.io/monitor9/';
 // Apostrof na začiatku zaručí, že sa text uloží ako text, nie ako vzorec alebo dátum
 const text = (v, n) => "'" + String(v === undefined || v === null ? '' : v).slice(0, n || 200);
@@ -27,7 +27,7 @@ function doPost(e) {
     const d = JSON.parse(e.postData.contents);
     if (d.op === 'admin') return odpoved(Object.assign({ ok: true, v: VERZIA }, admin(d))); // iba číta, zápis žiakov nezdržiava
     zamok.waitLock(20000);
-    if (d.op) return odpoved(Object.assign({ ok: true, v: VERZIA }, d.op === 'sync' ? uloz(d) : d.op === 'load' ? nacitaj(d) : d.op === 'mail' ? posli(d) : d.op === 'admin-chyba' ? vybavene(d) : { ok: false, error: 'neznáma operácia' }));
+    if (d.op) return odpoved(Object.assign({ ok: true, v: VERZIA }, d.op === 'sync' ? uloz(d) : d.op === 'load' ? nacitaj(d) : d.op === 'mail' ? posli(d) : d.op === 'admin-chyba' ? vybavene(d) : d.op === 'admin-zmaz' ? zmaz(d) : { ok: false, error: 'neznáma operácia' }));
     const kto = [text(d.device, 60), text(d.browser, 40), text(d.dev, 12)], polozky = (d.items || []).slice(0, 60);
     const riadky = { 'Odpovede': [], 'Testy': [], 'Návody': [], 'Chyby': [], 'Zariadenia': [] };
     polozky.forEach(p => {
@@ -136,6 +136,34 @@ function vybavene(d) {
   return {};
 }
 
+// Zmaže žiaka (ziak), jeden test s odpoveďami (test) alebo nahlásenú chybu (chyba). Opakované zmazanie nič nepokazí.
+// Žiaka určujú dvojice [kód zariadenia, prezývka] a jeho kód. Rovnaké pravidlá má remove() v admin/model.js.
+function zmaz(d) {
+  if (!smie(d)) return { ok: false, error: 'kluc' };
+  const id = String(d.id || ''), dev = String(d.dev || ''), kod = String(d.kod || ''), kto = {};
+  (Array.isArray(d.pairs) ? d.pairs : []).forEach(p => { kto[p[0] + '/' + p[1]] = true; });
+  const jeho = r => kto[r('Kód zariadenia') + '/' + r('Prezývka')] === true, kluc = f => r => String(r('Kód zariadenia')) === dev && f(String(r('Kľúč')));
+  let plan;
+  if (d.what === 'ziak' && (Object.keys(kto).length || jeKod(kod))) plan = [['Odpovede', jeho], ['Testy', jeho], ['Návody', jeho], ['Chyby', jeho], ['Zariadenia', jeho], ['Postup', r => jeKod(kod) && String(r('Kód')) === kod]];
+  else if (d.what === 'test' && id) plan = [['Odpovede', kluc(k => k.indexOf(id + '/') === 0)], ['Testy', kluc(k => k === id)]];
+  else if (d.what === 'chyba' && id) plan = [['Chyby', kluc(k => k === id)]];
+  else return { ok: false, error: 'nie je jasné, čo zmazať' };
+  const pocet = plan.reduce((n, p) => n + zmazRiadky(p[0], p[1]), 0);
+  if (pocet) { SpreadsheetApp.flush(); prehlad(); }
+  return { pocet: pocet };
+}
+function zmazRiadky(nazov, sedi) {
+  const h = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nazov), n = h ? h.getLastRow() : 0, s = STLPCE[nazov];
+  if (n < 2) return 0;
+  const von = [];
+  h.getRange(2, 1, n - 1, s.length).getValues().forEach((x, i) => { if (sedi(k => x[s.indexOf(k)])) von.push(i + 2); });
+  if (!von.length) return 0;
+  // Hárok si zachová veľkosť (Google nedovolí zmazať všetky riadky pod hlavičkou). Maže sa odspodu, súvislé úseky naraz.
+  h.insertRowsAfter(h.getMaxRows(), von.length);
+  for (let j = von.length - 1; j >= 0;) { let i = j; while (i > 0 && von[i - 1] === von[i] - 1) i--; h.deleteRows(von[i], j - i + 1); j = i - 1; }
+  return von.length;
+}
+
 function harok(nazov) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let h = ss.getSheetByName(nazov);
@@ -163,6 +191,8 @@ function zapis(nazov, riadky) {
     else if (kde[k] < 0) nove[-kde[k] - 1] = r;
     else { nove.push(r); kde[k] = -nove.length; }
   });
+  const miesto = n + nove.length - h.getMaxRows();
+  if (miesto > 0) h.insertRowsAfter(h.getMaxRows(), miesto + 200);
   if (nove.length) h.getRange(n + 1, 1, nove.length, s).setValues(nove);
   h.getRange(2, 1, h.getLastRow() - 1, nazov === 'Testy' || nazov === 'Zariadenia' ? 2 : 1).setNumberFormat('d.M.yyyy H:mm');
   if (nazov === 'Testy') h.getRange(2, 9, h.getLastRow() - 1, 1).setNumberFormat('0%');

@@ -30,3 +30,9 @@
 .bugc.done{opacity:.75}
 .bugc h3{margin-bottom:2px}
 .q .fig{max-width:420px}
+button.danger{color:var(--bad);border-color:var(--bad)}
+button.danger.full{background:var(--bad);color:var(--card);font-family:var(--hf);font-weight:700}
+.note{background:var(--okbg);color:var(--ok);border-radius:3px;padding:10px 14px;margin:0 0 14px;overflow-wrap:anywhere}
+#dlg h2{margin-top:0;overflow-wrap:anywhere}
+#dlg .row{justify-content:flex-end;margin-top:16px}
+details.res>.danger,.bugc>.danger{margin-top:10px}
