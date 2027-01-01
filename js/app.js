@@ -6,7 +6,7 @@ import { LESSONS } from '../data/learn.js?v=10';
 import { MODEL } from '../data/model.js?v=4';
 import HM from '../data/hints-mat.js?v=10';
 import HS from '../data/hints-sjl.js?v=10';
-import * as rep from './report.js?v=11';
+import * as rep from './report.js?v=12';
 import * as pg from './progress.js?v=11';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');

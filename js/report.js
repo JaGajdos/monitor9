@@ -29,7 +29,7 @@ let device = system();
 // Chrome na Androide tají model v user agente, dá sa však zistiť samostatne
 const ready = (async () => { try { const m = (await navigator.userAgentData?.getHighEntropyValues(['model']))?.model; if (m && device.startsWith('Android')) device = 'Android ' + m; } catch { /* nepodporované */ } })();
 // Záznam o zariadení: pri zadaní prezývky a pri každom otvorení stránky
-export async function hello() { await ready; const u = user(); if (!u) return; push('u', `${u.dev}/${u.nick}`, { t0: u.t0, t: Date.now(), screen: `${screen.width} × ${screen.height}`, ua }); flush(); }
+export async function hello() { await ready; const u = user(); if (!u) return; push('u', `${u.dev}/${u.nick}`, { t0: u.t0, t: Date.now(), screen: `${screen.width} × ${screen.height}`, ua, kod: u.kod }); flush(); }
 
 /* ---------- fronta a odosielanie ---------- */
 // Vráti odpoveď skriptu alebo null

@@ -1,0 +1,32 @@
+.adm{max-width:1000px;margin:0 auto;padding-top:22px}
+.adm h1{margin-bottom:4px}
+.adm .tabs{margin-top:18px}
+#tool{flex-wrap:nowrap}
+#tool button{min-height:44px;padding:8px 12px}
+@media(max-width:480px){#top .logo small{display:none}#tool{gap:6px}#tool button{padding:8px;font-size:.9rem}}
+.per{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 16px}
+.per button{min-height:44px;padding:8px 14px}
+.per [aria-pressed=true]{background:var(--soft);border-color:var(--head);color:var(--head);font-weight:700}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:0 0 20px}
+.tiles div{border:1px solid var(--line);border-radius:3px;padding:12px 14px;background:var(--card)}
+.tiles b{display:block;font:800 1.6rem/1.2 var(--hf);color:var(--head)}
+.tiles span{font-size:.88rem;color:var(--muted)}
+.rows .num{flex:none;text-align:right;margin-left:auto;font-variant-numeric:tabular-nums}
+.rows button>span:first-child{min-width:0;overflow-wrap:anywhere}
+.cols{position:relative;display:flex;align-items:flex-end;height:150px;border-bottom:1px solid var(--muted);margin-top:22px}
+.cols button{flex:1 1 0;min-width:0;min-height:0;height:100%;padding:0 1px;border:0;border-radius:0;background:none;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
+.cols i{display:block;width:100%;max-width:24px;background:var(--fill);border-radius:4px 4px 0 0}
+.cols button:hover,.cols button:focus-visible{background:var(--soft)}
+.cols small{font-size:.8rem;line-height:1.5;color:var(--ink)}
+.axis{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);margin-top:4px}
+.read{min-height:1.5em;margin:.4em 0 0}
+.tw{overflow-x:auto}
+.tw table{border-collapse:collapse;width:100%;font-size:.93rem}
+.tw th,.tw td{text-align:left;padding:8px 10px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
+.tw .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.adm details.res>summary .s{color:var(--ink)}
+.adm details.res>summary .n{min-width:3.4em}
+.bugc{margin-bottom:12px}
+.bugc.done{opacity:.75}
+.bugc h3{margin-bottom:2px}
+.q .fig{max-width:420px}

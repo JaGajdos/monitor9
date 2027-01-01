@@ -162,4 +162,18 @@ for (const [k, S] of Object.entries(SUBJECTS)) {
   const T = pg.empty(); let again = 0; for (let i = 0; i < 40; i++) { const now = new Date(Date.UTC(2027, 0, 1 + i, 12)); for (const x of pg.daily(T, QUESTIONS, CONTEXTS, now)) { if (T.q[x]) again++; pg.record(T, x, 1, now); } }
   assert.equal(again, 0, 'pri správnych odpovediach sa za 40 dní nič neopakuje'); console.log('denná päťka: rôznych úloh', used.size);
 }
+// Admin stránka: priradenie záznamov k žiakom
+{
+  const m = await import('../admin/model.js'), dev = (dev, nick, kod, t, device = 'iPhone') => ({ dev, nick, kod, t, t0: t, device, browser: 'x', screen: '' }), an = (dev, nick, t, ok = true, a = 'A') => ({ key: 's/1', dev, nick, t, ok, a, sec: 30, id: 'mat1-1' });
+  const base = { tests: [], lessons: [], bugs: [] }, full = { q: { 'mat1-1': [1, 1, 1] }, days: {} };
+  // dve zariadenia s jedným kódom = jeden žiak, rovnaká prezývka bez kódu = iný žiak, premenovanie na tom istom zariadení ostáva
+  const S = m.students({ ...base, devices: [dev('d1', 'Kubo', 'K1', 10), dev('d2', 'Jakub', 'K1', 20), dev('d3', 'Kubo', '', 5)], answers: [an('d1', 'Kubo', 11), an('d1', 'Kubko', 3), an('d2', 'Jakub', 21, false), an('d3', 'Kubo', 6)], progress: [{ t: 22, nick: 'Jakub', kod: 'K1', device: 'iPhone', stav: full }] });
+  assert.deepEqual(S.map(s => [s.id, s.nick, s.answers.length, Object.keys(s.devices).length, s.last]), [['K1', 'Jakub', 3, 2, 22], ['d3/Kubo', 'Kubo', 1, 1, 6]]);
+  // kód zo staršej verzie appky sa priradí podľa prezývky a zariadenia, iba ak je to jednoznačné
+  const old = p => m.students({ ...base, devices: [dev('d1', 'Ina', '', 1), dev('d2', 'Eva', '', 1), dev('d3', 'Eva', '', 1)], answers: [], progress: p });
+  const P = (nick, kod) => ({ t: 9, nick, kod, device: 'iPhone', stav: full });
+  assert.deepEqual(old([P('Ina', 'K2')]).map(s => s.kod).sort(), ['', '', 'K2']); assert.equal(old([P('Eva', 'K3')]).length, 4);
+  const now = Date.now(); assert.deepEqual(m.byDay([an('d', 'x', now), an('d', 'x', now - 864e5, false), an('d', 'x', now - 9 * 864e5)], 3).map(x => [x.n, x.ok]), [[0, 0], [1, 0], [1, 1]]);
+  assert.deepEqual(m.wrong([an('d', 'x', 1, false, 'B'), an('d', 'x', 1, false, 'C'), an('d', 'x', 1, false, 'C'), an('d', 'x', 1)]), [['C', 2], ['B', 1]]);
+}
 console.log('OK,', n, 'úloh');

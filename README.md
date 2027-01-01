@@ -59,4 +59,6 @@ Každý si pri prvom otvorení zadá prezývku. Odpovede, výsledky testov, otvo
 - Rovnaké prezývky rozlišuje náhodný kód zariadenia, ku ktorému sa zapíše aj typ zariadenia a prehliadač.
 - Denná päťka, séria dní a mapa tém sa počítajú v `js/progress.js`. Postup je uložený v prehliadači a ako JSON v hárku Postup pod 10-znakovým kódom žiaka. Na inom zariadení sa načíta zadaním kódu (`#/kod`), postupy z viacerých zariadení sa spájajú.
 - Kód sa dá poslať e-mailom z účtu vlastníka tabuľky (najviac 50 denne, 3 na jeden kód a adresu za 6 hodín). Adresa sa do tabuľky nezapisuje. Pred nasadením skriptu verzie 4 treba v editore raz spustiť funkciu `povolenie` a potvrdiť prístup.
+- Prehľad pre vlastníka je na `/admin/`: žiaci, ich testy, slabé témy a chyby, najťažšie úlohy a nahlásené chyby. Otvára sa tajným kľúčom, ktorý v Apps Scripte vypíše funkcia `adminKluc` (`novyAdminKluc` ho zmení). Kľúč nepatrí do repozitára.
+- Odkiaľ prehľad číta dáta, vie iba `admin/api.js`; je v ňom opísaný aj tvar dát. Pri prechode na vlastný backend sa vymení tento súbor (a `js/report.js` v časti pre žiakov).
 - Po zmene skriptu ho treba v Apps Script znova nasadiť: Nasadiť → Spravovať nasadenia → Nová verzia.

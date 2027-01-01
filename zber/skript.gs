@@ -9,10 +9,10 @@ const STLPCE = {
   'Testy': ['Začiatok', 'Posledná aktivita', 'Prezývka', 'Test', 'Vyhodnotenie', 'Úloh', 'Zodpovedané', 'Správne', 'Úspešnosť', 'Minúty', 'Dokončený', 'Kľúč', ...KTO],
   'Návody': ['Čas', 'Prezývka', 'Predmet', 'Návod', 'Kľúč', ...KTO],
   'Chyby': ['Čas', 'Prezývka', 'Úloha', 'Predmet', 'Téma', 'Zadanie', 'Čo je zle', 'Poznámka', 'Odpoveď žiaka', 'Správna odpoveď', 'Test', 'Vybavené', 'Kľúč', ...KTO],
-  'Zariadenia': ['Prvýkrát', 'Naposledy', 'Prezývka', 'Zariadenie', 'Prehliadač', 'Kód zariadenia', 'Displej', 'User agent', 'Kľúč'],
+  'Zariadenia': ['Prvýkrát', 'Naposledy', 'Prezývka', 'Zariadenie', 'Prehliadač', 'Kód zariadenia', 'Displej', 'User agent', 'Kľúč', 'Kód žiaka'],
   'Postup': ['Naposledy', 'Prezývka', 'Kód', 'Vyriešené úlohy', 'Dni cvičenia', 'Zariadenie', 'Postup (JSON)']
 };
-const VERZIA = 4;
+const VERZIA = 5;
 const STRANKA = 'https://jagajdos.github.io/monitor9/';
 // Apostrof na začiatku zaručí, že sa text uloží ako text, nie ako vzorec alebo dátum
 const text = (v, n) => "'" + String(v === undefined || v === null ? '' : v).slice(0, n || 200);
@@ -24,9 +24,10 @@ function doGet() { return ContentService.createTextOutput('Monitor 9: zber výsl
 function doPost(e) {
   const zamok = LockService.getScriptLock();
   try {
-    zamok.waitLock(20000);
     const d = JSON.parse(e.postData.contents);
-    if (d.op) return odpoved(Object.assign({ ok: true, v: VERZIA }, d.op === 'sync' ? uloz(d) : d.op === 'load' ? nacitaj(d) : d.op === 'mail' ? posli(d) : { ok: false, error: 'neznáma operácia' }));
+    if (d.op === 'admin') return odpoved(Object.assign({ ok: true, v: VERZIA }, admin(d))); // iba číta, zápis žiakov nezdržiava
+    zamok.waitLock(20000);
+    if (d.op) return odpoved(Object.assign({ ok: true, v: VERZIA }, d.op === 'sync' ? uloz(d) : d.op === 'load' ? nacitaj(d) : d.op === 'mail' ? posli(d) : d.op === 'admin-chyba' ? vybavene(d) : { ok: false, error: 'neznáma operácia' }));
     const kto = [text(d.device, 60), text(d.browser, 40), text(d.dev, 12)], polozky = (d.items || []).slice(0, 60);
     const riadky = { 'Odpovede': [], 'Testy': [], 'Návody': [], 'Chyby': [], 'Zariadenia': [] };
     polozky.forEach(p => {
@@ -35,7 +36,7 @@ function doPost(e) {
       if (p.kind === 't') riadky['Testy'].push([cas(x.t0), cas(x.t), meno, text(x.title), text(x.mode, 30), cislo(x.n), cislo(x.answered), cislo(x.ok), cislo(x.answered) ? cislo(x.ok) / cislo(x.answered) : 0, Math.round(cislo(x.sec) / 6) / 10, x.done ? 'áno' : 'nie', k, ...kto]);
       if (p.kind === 'l') riadky['Návody'].push([cas(x.t), meno, text(x.subj, 40), text(x.title), k, ...kto]);
       if (p.kind === 'e') riadky['Chyby'].push([cas(x.t), meno, text(x.id, 20), text(x.subj, 40), text(x.topic, 60), text(x.q), text(x.why, 60), text(x.note, 500), text(x.a), text(x.c), text(x.title), '', k, ...kto]);
-      if (p.kind === 'u') riadky['Zariadenia'].push([cas(x.t0), cas(x.t), meno, ...kto, text(x.screen, 20), text(x.ua, 300), k]);
+      if (p.kind === 'u') riadky['Zariadenia'].push([cas(x.t0), cas(x.t), meno, ...kto, text(x.screen, 20), text(x.ua, 300), k, text(x.kod, 10)]);
     });
     Object.keys(riadky).forEach(n => zapis(n, riadky[n]));
     // Pri viacerých žiakoch naraz by prepočet po každej odpovedi zdržiaval, stačí raz za minútu
@@ -98,6 +99,42 @@ function posli(d) {
 }
 // Spusti raz v editore pred nasadením: Google sa opýta na povolenie posielať e-maily. Nič neodošle.
 function povolenie() { Logger.log('Hotovo, skript má povolenie. Dnes možno poslať ešte ' + MailApp.getRemainingDailyQuota() + ' e-mailov.'); }
+
+/* ---------- admin stránka (admin/) ---------- */
+// Spusti v editore: vypíše tajný kľúč, ktorým sa otvára admin stránka. Kto ho má, vidí údaje všetkých žiakov.
+function adminKluc() {
+  const p = PropertiesService.getScriptProperties();
+  if (!p.getProperty('adminKluc')) p.setProperty('adminKluc', Utilities.getUuid().replace(/-/g, ''));
+  Logger.log('Kľúč na admin stránku: ' + p.getProperty('adminKluc'));
+}
+// Spusti, ak sa kľúč dostal k niekomu cudziemu: starý prestane platiť.
+function novyAdminKluc() { PropertiesService.getScriptProperties().deleteProperty('adminKluc'); adminKluc(); }
+const smie = d => { const k = PropertiesService.getScriptProperties().getProperty('adminKluc'); return !!k && String(d.kluc || '') === k; };
+function admin(d) {
+  if (!smie(d)) return { ok: false, error: 'kluc' };
+  const ms = v => new Date(v).getTime() || 0;
+  // Stĺpce sa hľadajú podľa názvu z STLPCE, f dostane funkciu r('Názov stĺpca')
+  const data = (nazov, f) => {
+    const h = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(nazov), n = h ? h.getLastRow() : 0, s = STLPCE[nazov], od = Math.max(2, n - 19999);
+    return n < 2 ? [] : h.getRange(od, 1, n - od + 1, s.length).getValues().map(x => f(k => x[s.indexOf(k)]));
+  };
+  const kto = r => ({ nick: String(r('Prezývka')), device: String(r('Zariadenie')), browser: String(r('Prehliadač')), dev: String(r('Kód zariadenia')) });
+  return {
+    answers: data('Odpovede', r => Object.assign(kto(r), { key: String(r('Kľúč')), t: ms(r('Čas')), title: String(r('Test')), mode: String(r('Vyhodnotenie')), no: cislo(r('Č.')), id: String(r('Úloha')), a: String(r('Odpoveď žiaka')), ok: r('Správne') === 'áno', sec: cislo(r('Sekundy')) })),
+    tests: data('Testy', r => Object.assign(kto(r), { key: String(r('Kľúč')), t0: ms(r('Začiatok')), t: ms(r('Posledná aktivita')), title: String(r('Test')), mode: String(r('Vyhodnotenie')), n: cislo(r('Úloh')), answered: cislo(r('Zodpovedané')), ok: cislo(r('Správne')), sec: Math.round(cislo(r('Minúty')) * 60), done: r('Dokončený') === 'áno' })),
+    lessons: data('Návody', r => Object.assign(kto(r), { t: ms(r('Čas')), subj: String(r('Predmet')), title: String(r('Návod')) })),
+    bugs: data('Chyby', r => Object.assign(kto(r), { key: String(r('Kľúč')), t: ms(r('Čas')), id: String(r('Úloha')), why: String(r('Čo je zle')), note: String(r('Poznámka')), a: String(r('Odpoveď žiaka')), title: String(r('Test')), done: r('Vybavené') !== '' })),
+    devices: data('Zariadenia', r => Object.assign(kto(r), { t0: ms(r('Prvýkrát')), t: ms(r('Naposledy')), screen: String(r('Displej')), kod: String(r('Kód žiaka')) })),
+    progress: data('Postup', r => { let stav = null; try { stav = JSON.parse(r('Postup (JSON)')); } catch (err) { /* poškodený záznam */ } return { t: ms(r('Naposledy')), nick: String(r('Prezývka')), kod: String(r('Kód')), device: String(r('Zariadenie')), stav: stav }; })
+  };
+}
+function vybavene(d) {
+  if (!smie(d)) return { ok: false, error: 'kluc' };
+  const h = harok('Chyby'), s = STLPCE['Chyby'], n = h.getLastRow(), i = n < 2 ? -1 : h.getRange(2, s.indexOf('Kľúč') + 1, n - 1, 1).getValues().findIndex(r => String(r[0]) === String(d.id));
+  if (i < 0) return { ok: false, error: 'chyba sa nenašla' };
+  h.getRange(i + 2, s.indexOf('Vybavené') + 1).setValue(d.done ? 'áno' : '');
+  return {};
+}
 
 function harok(nazov) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
